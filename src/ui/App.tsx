@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Close } from './Close';
+import { Consult } from './Consult';
 import { Log } from './Log';
 import { Settings } from './Settings';
 import { useAppData } from './store';
@@ -43,20 +44,20 @@ export function App() {
     <div className="app">
       <main>
         {closing ? (
-          <Close data={data} onBack={() => setClosing(false)} />
+          <Close
+            data={data}
+            onBack={() => setClosing(false)}
+            goConsult={() => {
+              setClosing(false);
+              setTab('consult');
+            }}
+          />
         ) : tab === 'today' ? (
           <Today data={data} goClose={() => setClosing(true)} />
         ) : tab === 'log' ? (
           <Log data={data} goClose={() => setClosing(true)} />
         ) : tab === 'consult' ? (
-          <div className="screen">
-            <header className="top">
-              <h1>상담</h1>
-            </header>
-            <section className="card">
-              <p>Claude 상담 연동(상담 메시지 복사, 판단 기록 붙여넣기·미리보기·되돌리기)은 2단계에서 추가됩니다.</p>
-            </section>
-          </div>
+          <Consult data={data} />
         ) : (
           <Settings data={data} />
         )}

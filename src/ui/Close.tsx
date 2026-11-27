@@ -4,9 +4,11 @@ import { addDays, nowSeoulISO, shortLabel } from '../domain/date';
 import { emptyRecord } from '../domain/history';
 import { closeDay, setTarget, type WeeklySuggestion } from '../domain/review';
 import { Card, fmtRange, PlanCard, VerdictChip } from './components';
+import { copyText, CopyBox } from './copy';
+import { consultMessage } from '../domain/consult';
 import type { AppData } from './store';
 
-export function Close({ data, onBack }: { data: AppData; onBack: () => void }) {
+export function Close({ data, onBack, goConsult }: { data: AppData; onBack: () => void; goConsult: () => void }) {
   const { today, cfg } = data;
   const [date, setDate] = useState(today);
   const rec = data.records[date] ?? emptyRecord(date);
@@ -19,7 +21,10 @@ export function Close({ data, onBack }: { data: AppData; onBack: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
 
-  const close = async () => {
+  const [consult, setConsult] = useState<{ text: string; copied: boolean } | null>(null);
+  useEffect(() => setConsult(null), [date]);
+
+  const save = async () => {
     await updateDay(date, (r) => {
       r.review = {
         closedAt: nowSeoulISO(),
@@ -30,7 +35,16 @@ export function Close({ data, onBack }: { data: AppData; onBack: () => void }) {
         tomorrowDraft: res.tomorrow,
       };
     });
+  };
+  const close = async () => {
+    await save();
     onBack();
+  };
+  const askClaude = async () => {
+    const text = consultMessage(date, { ...data.input, records: { ...data.records, [date]: rec } }, note);
+    const copied = await copyText(text); // 클릭 직후에 복사해야 iOS에서도 된다
+    setConsult({ text, copied });
+    await save();
   };
 
   const applyWeekly = async (s: WeeklySuggestion) => {
@@ -121,9 +135,18 @@ export function Close({ data, onBack }: { data: AppData; onBack: () => void }) {
       <button className="primary wide" onClick={close}>
         {rec.review ? '마감 다시 저장' : '오늘 마감'}
       </button>
-      <button className="ghost wide" disabled title="2단계에서 추가">
-        Claude와 상담 (2단계에서 추가)
+      <button className="ghost wide" onClick={askClaude}>
+        Claude와 상담 (마감 저장 + 메시지 복사)
       </button>
+      {consult && (
+        <Card title="상담 메시지">
+          <CopyBox text={consult.text} copied={consult.copied} />
+          <p className="muted small">Claude 답변을 받으면 상담 탭에 붙여넣어 미리보기 후 적용하세요. 상담을 건너뛰면 앱 규칙안이 그대로 내일 계획이 됩니다.</p>
+          <button className="primary wide" onClick={goConsult}>
+            판단 기록 붙여넣으러 가기
+          </button>
+        </Card>
+      )}
       {rec.review && <p className="muted small center">마감: {rec.review.closedAt.slice(11, 16)}</p>}
     </div>
   );

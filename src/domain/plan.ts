@@ -1,16 +1,27 @@
 import { boundDelta, boundKcal, boundProtein, boundSets, breaksConsecutive, isNoStrengthDate, isStrength, type Clip } from './bounds';
-import { addDays, dayKey, dayLabel, isWeekend, minToTime, timeToMin } from './date';
+import { addDays, dayKey, dayLabel, isWeekend, minToTime, shortLabel, timeToMin } from './date';
 import { allSetsHitWithRir2, daysWithoutWorkout, exerciseHistory, maxKg, missedRepsStreak, strengthDone, workingSets } from './history';
 import { hasFoodLog, mealTotals, sojuGlasses, type FoodIndex } from './nutrition';
 import { activeRules, evaluate, isExerciseOnly, type Matched, type RuleContext } from './rules';
 import { baseDay, gatheringFor, peakDay, phaseFor, SESSION_LABEL, weekSchedule } from './schedule';
-import type { Config, Equipment, EquipmentChoice, ISODate, MealSlot, NutritionMode, Plan, PlanExercise, Range, Reason, RecordMap, SessionType } from './types';
+import type { AppliedJudgment, Config, Equipment, EquipmentChoice, ISODate, MealSlot, NutritionMode, Plan, PlanExercise, Range, Reason, RecordMap, SessionType } from './types';
 
 export interface PlanInput {
   cfg: Config;
   records: RecordMap;
   foods: FoodIndex;
   today: ISODate; // 실제 오늘 (지난날·앞날 구분용)
+  judgments?: AppliedJudgment[]; // 적용된 판단 기록 (되돌린 것 포함)
+}
+
+/** date의 계획을 덮어쓸 판단 기록: 전날 날짜로 기록된 것 중 가장 최근에 적용한 것 */
+export function overrideFor(date: ISODate, judgments: AppliedJudgment[] | undefined): AppliedJudgment | null {
+  const prev = addDays(date, -1);
+  return (
+    (judgments ?? [])
+      .filter((j) => !j.revertedAt && j.record.date === prev && j.record.tomorrow)
+      .sort((a, b) => b.appliedAt.localeCompare(a.appliedAt))[0] ?? null
+  );
 }
 
 function nutritionModeFor(type: SessionType): NutritionMode {
@@ -63,7 +74,7 @@ function mealsFor(type: SessionType, workoutTime: string | null, mode: Nutrition
 }
 
 /** 주변 날짜의 근력 여부: 과거는 실제 수행, 앞날은 일정 */
-function strengthAtFactory(date: ISODate, input: PlanInput) {
+export function strengthAtFactory(date: ISODate, input: PlanInput) {
   const { cfg, records, today } = input;
   const cache = new Map<ISODate, ReturnType<typeof weekSchedule>>();
   return (d: ISODate): boolean => {
@@ -133,7 +144,10 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
     phase: phase?.id,
   };
   const c = rec?.checkin;
-  const equipment: EquipmentChoice = c?.gym === true ? 'gym' : c?.gym === false ? 'home' : 'auto';
+  const ov = overrideFor(date, input.judgments);
+  const ot = ov?.record.tomorrow ?? null;
+  // 체크인(그날 아침 사정)이 판단 기록의 장비보다 우선
+  const equipment: EquipmentChoice = c?.gym === true ? 'gym' : c?.gym === false ? 'home' : ot?.equipment ?? 'auto';
   const tomorrowCtx: RuleContext = {
     ...common,
     equipment: 'auto',
@@ -172,7 +186,7 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
     }
   }
   for (const m of matched) {
-    reasons.push({ ruleId: m.rule.id, text: m.action.note ?? m.rule.id, detail: m.rule.reason + (m.rule.source === 'judgment' && m.rule.createdBy ? ` (판단 기록 ${m.rule.createdBy})` : '') });
+    reasons.push({ ruleId: m.rule.id, text: m.action.note ?? m.rule.id, detail: m.rule.reason + (m.rule.createdBy ? ` (판단 기록 ${m.rule.createdBy})` : '') });
   }
 
   let setsDelta = 0;
@@ -193,6 +207,16 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
   }
   setsDelta = boundDelta(setsDelta, cfg.bounds.setsDelta, '세트 조정', clips);
   loadPct = boundDelta(loadPct, cfg.bounds.loadPct, '무게 조정(%)', clips);
+
+  // 4. 판단 기록의 tomorrow 덮어쓰기
+  if (ov && ot) {
+    if (ot.type && ot.type !== type) {
+      type = ot.type;
+      deferred = false;
+    }
+    reasons.push({ ruleId: 'judgment', text: `판단 기록 ${shortLabel(ov.record.date)}: ${Object.keys(ot).join(', ')} 덮어씀`, detail: ov.record.summary });
+    if (ot.note) notes.push(`코치: ${ot.note}`);
+  }
 
   // 5. 근력 금지일·연속 한도
   if (isStrength(type) && (isNoStrengthDate(date, cfg.bounds) || date > cfg.program.lastStrengthDate)) {
@@ -254,7 +278,17 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
         reasons: exReasons,
       });
     }
-    if (exercises.every((e) => e.lastKg === null) && phase.id === 'return') notes.push(cfg.sessions.common.firstWeekLoad);
+    if (exercises.every((e) => e.lastKg === null) && phase.id === 'return' && !ot?.exercises) notes.push(cfg.sessions.common.firstWeekLoad);
+  }
+  if (ot?.exercises && isStrength(type)) {
+    const list = ot.exercises.map((e) => {
+      const sets = boundSets(e.sets, cfg.bounds);
+      if (sets !== e.sets) clips.push({ text: `${e.name} 세트 ${e.sets} → ${sets}` });
+      const prevEx = exercises.find((x) => x.name === e.name);
+      const hist = exerciseHistory(records, e.name, date)[0];
+      return { name: e.name, sets, reps: e.reps, targetKg: e.targetKg, rir: e.rir, perSide: prevEx?.perSide, note: prevEx?.note, lastKg: hist ? maxKg(hist.log) : null, reasons: [] } satisfies PlanExercise;
+    });
+    exercises.splice(0, exercises.length, ...list);
   }
 
   // 유산소·걷기
@@ -296,11 +330,12 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
     sodiumMg = mode === 'event' ? null : sodiumMg;
   }
   if (kcal && kcalDelta) kcal = [kcal[0] + kcalDelta, kcal[1] + kcalDelta];
+  if (ot?.kcal && mode !== 'gathering' && mode !== 'event') kcal = ot.kcal;
   kcal = boundKcal(kcal, cfg.bounds, clips);
   const isGathering = mode === 'gathering';
-  const proteinG = isGathering ? t.gatheringDayProteinBeforeG : boundProtein(t.proteinG + proteinDelta, cfg.bounds, clips, mode === 'event');
+  const proteinG = isGathering ? t.gatheringDayProteinBeforeG : boundProtein(ot?.proteinG ?? t.proteinG + proteinDelta, cfg.bounds, clips, mode === 'event');
 
-  const meals = gathering ? gatheringMeals(gathering.time, cfg) : peak?.meals ?? mealsFor(type, workoutTime, mode, cfg);
+  const meals = ot?.meals ?? (gathering ? gatheringMeals(gathering.time, cfg) : peak?.meals ?? mealsFor(type, workoutTime, mode, cfg));
 
   if (date >= cfg.program.alcoholFreeFrom && date <= cfg.program.weddingDate) notes.push('금주 기간');
   if (week.dropped.length) {

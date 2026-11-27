@@ -2,7 +2,9 @@ import { useRef, useState } from 'react';
 import { exportAll, importAll, parseBackup, resetAll, setMeta } from '../db/db';
 import { checkTargetValue } from '../domain/bounds';
 import { shortLabel, todaySeoul } from '../domain/date';
+import { describeThen, describeWhen, ruleStatus } from '../domain/describe';
 import { setTarget } from '../domain/review';
+import { interpolate } from '../domain/rules';
 import type { DayKey, Range, Settings as S, TargetKey } from '../domain/types';
 import { Card, NumInput } from './components';
 import type { AppData } from './store';
@@ -126,17 +128,7 @@ export function Settings({ data }: { data: AppData }) {
         />
       </Card>
 
-      <Card title="규칙">
-        <ul className="rules">
-          {cfg.rules.map((r) => (
-            <li key={r.id}>
-              <b>{r.id}</b> <span className="muted small">({r.stage}{r.until ? `, ~${r.until}` : ''}{r.enabled ? '' : ', 꺼짐'})</span>
-              <div className="small">{r.then.note ?? ''}</div>
-            </li>
-          ))}
-        </ul>
-        <p className="muted small">규칙 편집은 2단계(Claude 판단 기록)에서 추가됩니다.</p>
-      </Card>
+      <RulesCard data={data} />
 
       <Card title="백업">
         <div className="row gap">
@@ -228,6 +220,49 @@ function GatheringList({ data }: { data: AppData }) {
         </button>
       </div>
       <p className="muted small">등록한 날은 운동이 빠지고, 그 주 근력 세션은 다른 날로 옮겨요.</p>
+    </Card>
+  );
+}
+
+function RulesCard({ data }: { data: AppData }) {
+  const { cfg, today } = data;
+  const [show, setShow] = useState<'active' | 'all'>('active');
+  const list = cfg.rules
+    .map((r) => ({ r, status: ruleStatus(r, today) }))
+    .filter((x) => show === 'all' || x.status === '활성')
+    .sort((a, b) => a.r.stage.localeCompare(b.r.stage) || a.r.priority - b.r.priority);
+  const toggle = async (id: string) => {
+    await setMeta('rules', cfg.rules.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r)));
+  };
+  const STAGE = { today: '오늘 제안', tomorrow: '내일 계획', weekly: '주간 점검' } as const;
+  return (
+    <Card
+      title={`규칙 (${cfg.rules.filter((r) => ruleStatus(r, today) === '활성').length}개 활성)`}
+      right={
+        <button className="link" onClick={() => setShow(show === 'all' ? 'active' : 'all')}>
+          {show === 'all' ? '활성만' : '전체 보기'}
+        </button>
+      }
+    >
+      <ul className="rules">
+        {list.map(({ r, status }) => (
+          <li key={r.id} className={status !== '활성' ? 'muted' : ''}>
+            <div className="row">
+              <span>
+                <b>{r.id}</b> <span className="muted small">{STAGE[r.stage]} · {r.source === 'judgment' ? `판단 ${r.createdBy?.slice(5) ?? ''}` : r.createdBy ? `기본 (판단 ${r.createdBy.slice(5)} 수정)` : '기본'}{r.until ? ` · ~${r.until.slice(5)}` : ''}{status !== '활성' ? ` · ${status}` : ''}</span>
+              </span>
+              <button className="ghost small" onClick={() => toggle(r.id)}>
+                {r.enabled ? '끄기' : '켜기'}
+              </button>
+            </div>
+            <div className="small">
+              {describeWhen(r.when, cfg.params)} → {describeThen(r.then, cfg.params)}
+            </div>
+            {r.then.note && <div className="muted small">{interpolate(r.then.note, cfg.params)}</div>}
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">규칙 추가·수정은 Claude 판단 기록으로 해요(상담 탭). 여기서는 켜고 끄기만 됩니다.</p>
     </Card>
   );
 }

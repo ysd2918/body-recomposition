@@ -373,3 +373,96 @@ export interface Config {
 }
 
 export type RecordMap = Record<ISODate, DayRecord>;
+
+// ---------- 판단 기록 (SPEC §5.2) ----------
+
+export interface JudgmentExercise {
+  name: string;
+  sets: number;
+  reps: string;
+  targetKg: number | null;
+  rir: Range;
+}
+
+export interface JudgmentTomorrow {
+  type?: SessionType;
+  equipment?: EquipmentChoice;
+  exercises?: JudgmentExercise[];
+  kcal?: Range;
+  proteinG?: number;
+  meals?: MealSlot[];
+  note?: string;
+}
+
+export interface TargetChange {
+  key: TargetKey;
+  value: number | Range;
+  reason: string;
+}
+
+export interface ParamChange {
+  key: string;
+  value: number;
+  reason: string;
+}
+
+export interface RuleChange {
+  op: 'add' | 'update' | 'disable';
+  id: string;
+  stage?: RuleStage;
+  priority?: number;
+  when?: Rule['when'];
+  then?: Action;
+  until?: ISODate | null;
+  reason?: string;
+}
+
+export interface JudgmentFood {
+  name: string;
+  serving: string;
+  kcal: number;
+  protein: number;
+  carb: number;
+  fat: number;
+  sodiumMg: number;
+}
+
+/** 검증을 통과한 항목만 담긴 판단 기록 */
+export interface JudgmentRecord {
+  date: ISODate;
+  summary: string;
+  tomorrow: JudgmentTomorrow | null;
+  targets: TargetChange[];
+  params: ParamChange[];
+  rules: RuleChange[];
+  foods: JudgmentFood[];
+  memo: string;
+}
+
+export interface JudgmentIssue {
+  section: 'tomorrow' | 'targets' | 'params' | 'rules' | 'foods' | 'memo';
+  index: number | null;
+  label: string;
+  message: string;
+}
+
+/** 되돌리기용: 바꾼 값의 전·후 */
+export interface UndoInfo {
+  targets: { key: TargetKey; before: number | Range; after: number | Range }[];
+  params: { key: string; before: number; after: number }[];
+  rules: { id: string; before: Rule | null; after: Rule | null }[];
+  foods: { name: string; before: Food | null; after: Food }[];
+  fills: { date: ISODate; meal: number; item: number; before: FoodItemLog; after: FoodItemLog }[];
+}
+
+export interface AppliedJudgment {
+  id: string;
+  date: ISODate;
+  appliedAt: string;
+  raw: string;
+  record: JudgmentRecord;
+  excluded: JudgmentIssue[];
+  undo: UndoInfo;
+  revertedAt: string | null;
+  revertSkipped?: string[];
+}

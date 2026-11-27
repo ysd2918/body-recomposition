@@ -117,3 +117,15 @@ table.ex td:not(:first-child), table.ex th:not(:first-child) { white-space: nowr
 .tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
 .tabs button { flex: 1; max-width: 130px; background: none; border-radius: 0; padding: 14px 0; color: var(--muted); }
 .tabs button.on { color: var(--accent); font-weight: 800; }
+.card h3 { font-size: 0.92rem; margin: 10px 0 4px; }
+.diff ul, .issues ul, .history { padding-left: 0 !important; list-style: none; }
+.diff li { border-bottom: 1px solid var(--line); padding: 6px 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.diff .before { color: var(--muted); text-decoration: line-through; }
+.diff .after { color: var(--accent); }
+.issues { background: var(--warn-bg); border-radius: 8px; padding: 6px 10px; margin: 8px 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.history li { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.history li.reverted { opacity: 0.6; }
+.history p { overflow-wrap: anywhere; }
+pre.raw { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; max-height: 240px; overflow-y: auto; background: var(--bg); padding: 8px; border-radius: 8px; }
+.copybox textarea { width: 100%; font-size: 0.8rem; margin-top: 6px; }
+.rules li .small { overflow-wrap: anywhere; }

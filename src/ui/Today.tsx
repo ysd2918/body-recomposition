@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { savePlanSnapshot, setMeta, updateDay } from '../db/db';
 import { addDays, shortLabel } from '../domain/date';
+import { coachMemo } from '../domain/judgment';
 import { buildPlan } from '../domain/plan';
 import { dDay, gatheringFor, measurementDue, phaseFor, programWeekNumber, SESSION_LABEL } from '../domain/schedule';
 import type { Checkin } from '../domain/types';
@@ -26,6 +27,7 @@ export function Today({ data, goClose }: { data: AppData; goClose: () => void })
   const phase = phaseFor(today, cfg);
   const gathering = gatheringFor(today, cfg, records);
   const y = records[addDays(today, -1)];
+  const memo = coachMemo(today, data.judgments);
   const due = measurementDue(today, cfg, records);
   const closed = !!rec?.review;
   const late = now >= '22:00';
@@ -48,16 +50,26 @@ export function Today({ data, goClose }: { data: AppData; goClose: () => void })
         </button>
       )}
 
-      {y?.review && (
-        <Card title="어제 평가" tone="muted">
-          <div className="chips">
-            {Object.entries(y.review.verdicts).map(([k, v]) => (
-              <span key={k} className="chip-row">
-                {k} <VerdictChip v={v} />
-              </span>
-            ))}
-          </div>
-          {y.review.comments[0] && <p className="small">{y.review.comments[0]}</p>}
+      {(y?.review || memo) && (
+        <Card title={memo ? '어제 평가 · 코치 메모' : '어제 평가'} tone="muted">
+          {y?.review && (
+            <>
+              <div className="chips">
+                {Object.entries(y.review.verdicts).map(([k, v]) => (
+                  <span key={k} className="chip-row">
+                    {k} <VerdictChip v={v} />
+                  </span>
+                ))}
+              </div>
+              {y.review.comments[0] && <p className="small">{y.review.comments[0]}</p>}
+            </>
+          )}
+          {memo && (
+            <p className="note">
+              {memo.record.memo}
+              <span className="muted small"> · 판단 기록 {shortLabel(memo.record.date)}</span>
+            </p>
+          )}
         </Card>
       )}
 

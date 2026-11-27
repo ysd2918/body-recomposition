@@ -53,8 +53,11 @@
 - `date`: 상담 메시지의 마감 날짜. `tomorrow`는 그다음 날에 적용된다.
 - `tomorrow`: `null`(앱 규칙안 그대로) 또는 바꿀 필드만 담은 객체
   `{ "type": "lower|upper|full|tennis|cardio|rest|walk|gathering", "equipment": "gym|home|auto", "exercises": [{ "name", "sets", "reps", "targetKg", "rir" }], "kcal": [min, max], "proteinG": n, "meals": [{ "slot", "time", "guide" }], "note": "..." }`
+  - `exercises`를 주면 그날 종목 전체를 대신한다. `reps`는 "8-10" 같은 문자열, `rir`는 숫자 또는 `[min, max]`, `sets`는 1~5. 근력이 아닌 날에는 `exercises`를 주지 않는다
+  - 그날 아침 체크인의 헬스장 여부가 `equipment`보다 우선한다
+  - 근력 금지일(2027-01-07~09)이나 근력 3일 연속이 되는 `type`, 안전 범위를 벗어난 값이 하나라도 있으면 앱은 `tomorrow` 전체를 받지 않는다
 - `targets`: `[{ "key", "value", "reason" }]`. key는 `kcalTraining`, `kcalRest`, `carbTraining`, `carbRest`, `fatG`·`goalWaistCm`(범위 `[min,max]`), `proteinG`, `weeklyLossKg`, `stepsTarget`, `sleepTargetH`, `goalWeightKg`, `goalWaistCm`만.
-- `params`: `[{ "key", "value", "reason" }]`. key는 메시지의 "현재 목표와 규칙"에 나온 params 이름만.
+- `params`: `[{ "key", "value", "reason" }]`. key는 메시지의 "현재 목표와 규칙"에 나온 params 이름만. 음수인 params(감소를 뜻함)는 음수로 둔다.
 - `rules`: `[{ "op": "add|update|disable", "id", "stage": "today|tomorrow|weekly", "priority", "when", "then", "until", "reason" }]`
   - `when` 조건 필드: `sleepH`, `soreness`, `fatigue`, `gym`, `gathering`, `prevAlcoholDrinks`, `prevKcalDiff`, `prevProteinG`, `prevMissedWorkout`, `daysWithoutWorkout`, `dayOfWeek`(mon~sun), `session`, `equipment`, `phase`(return|build|peak), `allSetsHitWithRir2`, `missedRepsStreak`, `weeklyWeightChangeKg`, `weeklyWaistChangeCm`, `strengthTrendDown`. 비교는 `{ "lt" | "lte" | "gt" | "gte" | "eq": 값 }`, 조건끼리는 AND.
   - `then` 동작: `setsDelta`, `rirDelta`, `loadPct`, `swap`({ "기존 종목": "새 종목" }), `session`, `defer`, `kcalDelta`, `proteinDelta`, `stepsDelta`, `targetDelta`({ key, delta }), `note`.
