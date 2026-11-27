@@ -1,0 +1,881 @@
+{
+  "version": 1,
+  "program": {
+    "startDate": "2026-11-27",
+    "weddingDate": "2027-01-09",
+    "lastStrengthDate": "2027-01-06",
+    "alcoholFreeFrom": "2027-01-01",
+    "phases": [
+      {
+        "id": "return",
+        "label": "복귀",
+        "from": "2026-11-27",
+        "to": "2026-12-10",
+        "defaultSets": 3,
+        "rir": [
+          3,
+          4
+        ]
+      },
+      {
+        "id": "build",
+        "label": "진행",
+        "from": "2026-12-11",
+        "to": "2026-12-31",
+        "defaultSets": 3,
+        "rir": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "peak",
+        "label": "피크위크",
+        "from": "2027-01-01",
+        "to": "2027-01-09",
+        "defaultSets": 2,
+        "rir": [
+          2,
+          3
+        ]
+      }
+    ],
+    "weekTemplate": {
+      "mon": {
+        "type": "lower"
+      },
+      "tue": {
+        "type": "cardio",
+        "minutes": 30,
+        "note": "경사 걷기, 사이클, 또는 빠른 걷기 — 대화 가능한 강도"
+      },
+      "wed": {
+        "type": "upper",
+        "extraCardioMin": 15
+      },
+      "thu": {
+        "type": "tennis"
+      },
+      "fri": {
+        "type": "full"
+      },
+      "sat": {
+        "type": "walk",
+        "minutes": 40,
+        "note": "휴식 + 걷기"
+      },
+      "sun": {
+        "type": "walk",
+        "minutes": 40,
+        "mobilityMin": 20,
+        "note": "걷기 + 모빌리티"
+      }
+    },
+    "measurementDays": {
+      "mon": [
+        "weightKg",
+        "waistCm"
+      ],
+      "fri": [
+        "weightKg"
+      ]
+    },
+    "weekStartsOn": "fri",
+    "peakWeek": [
+      {
+        "date": "2027-01-01",
+        "type": "full",
+        "workoutTime": "11:00",
+        "rir": [
+          2,
+          2
+        ],
+        "nutrition": {
+          "mode": "training",
+          "sodiumMg": [
+            2500,
+            3500
+          ]
+        },
+        "note": "피크위크 시작. 오늘부터 금주. 나트륨·물은 평소 수준으로 일정하게 (물 2.5~3L)"
+      },
+      {
+        "date": "2027-01-02",
+        "type": "walk",
+        "minutes": 40,
+        "nutrition": {
+          "mode": "rest",
+          "sodiumMg": [
+            2500,
+            3500
+          ]
+        },
+        "note": "휴식 + 걷기 40분"
+      },
+      {
+        "date": "2027-01-03",
+        "type": "upper",
+        "workoutTime": "11:00",
+        "rir": [
+          2,
+          2
+        ],
+        "nutrition": {
+          "mode": "training",
+          "sodiumMg": [
+            2500,
+            3500
+          ]
+        },
+        "note": "상체. 무게는 유지, 무리하지 않기"
+      },
+      {
+        "date": "2027-01-04",
+        "type": "lower",
+        "setsDelta": -1,
+        "rir": [
+          3,
+          3
+        ],
+        "nutrition": {
+          "mode": "training",
+          "sodiumMg": [
+            2500,
+            3500
+          ]
+        },
+        "note": "마지막 하체. 세트 1개 줄여 근육통 남기지 않기"
+      },
+      {
+        "date": "2027-01-05",
+        "type": "cardio",
+        "minutes": 30,
+        "nutrition": {
+          "mode": "rest",
+          "sodiumMg": [
+            2500,
+            3500
+          ]
+        },
+        "note": "가벼운 유산소 30분"
+      },
+      {
+        "date": "2027-01-06",
+        "type": "upper",
+        "setsDelta": -1,
+        "rir": [
+          3,
+          3
+        ],
+        "nutrition": {
+          "mode": "training",
+          "sodiumMg": [
+            2500,
+            3500
+          ]
+        },
+        "note": "마지막 근력운동. 가볍게 펌핑 느낌으로"
+      },
+      {
+        "date": "2027-01-07",
+        "type": "walk",
+        "minutes": 30,
+        "mobilityMin": 20,
+        "nutrition": {
+          "mode": "peakLoad",
+          "kcal": [
+            2400,
+            2500
+          ],
+          "carbG": [
+            320,
+            350
+          ],
+          "fatG": [
+            55,
+            65
+          ],
+          "sodiumMg": [
+            2500,
+            3500
+          ]
+        },
+        "note": "탄수화물 늘리는 날 (쌀밥·떡·고구마·바나나). 기름진 음식·섬유질 많은 음식은 줄이기. 물 2.5~3L 그대로. 테니스 쉼"
+      },
+      {
+        "date": "2027-01-08",
+        "type": "walk",
+        "minutes": 20,
+        "nutrition": {
+          "mode": "peakLoad",
+          "kcal": [
+            2300,
+            2400
+          ],
+          "carbG": [
+            300,
+            330
+          ],
+          "fatG": [
+            55,
+            65
+          ],
+          "sodiumMg": [
+            2000,
+            3000
+          ]
+        },
+        "note": "소화 편한 음식 위주. 짠 국물·라면·젓갈·탄산 피하기. 물은 줄이지 말고 평소대로. 일찍 자기"
+      },
+      {
+        "date": "2027-01-09",
+        "type": "rest",
+        "nutrition": {
+          "mode": "event"
+        },
+        "meals": [
+          {
+            "slot": "아침",
+            "time": "일어나서 1시간 안",
+            "guide": "평소 먹던 탄수화물 + 단백질 (예: 밥·달걀, 바나나·그릭요거트). 처음 먹는 음식 피하기"
+          },
+          {
+            "slot": "식 전 간식",
+            "time": "식 2시간 전",
+            "guide": "가벼운 탄수화물 조금 (바나나·떡 한 조각). 짠 음식·탄산 피하기"
+          },
+          {
+            "slot": "물",
+            "time": "종일",
+            "guide": "평소처럼 조금씩 자주. 일부러 참지 않기"
+          }
+        ],
+        "note": "결혼식. 축하합니다!"
+      }
+    ],
+    "peakNotes": [
+      "극단적인 물·나트륨 빼기(수분 컷, 나트륨 로딩 후 끊기)는 하지 않는다. 근거가 약하고 어지러움·근육 경련·납작해 보이는 역효과가 있다",
+      "나트륨은 평소 수준으로 일정하게 유지하고 마지막 이틀만 짠 음식을 피한다",
+      "마지막 이틀 탄수화물을 늘려 근육 글리코겐을 채운다"
+    ]
+  },
+  "settings": {
+    "profile": {
+      "sex": "male",
+      "birthYear": 1986,
+      "heightCm": 176,
+      "startWeightKg": 69.85,
+      "startWaistCm": 88
+    },
+    "goals": {
+      "goalWeightKg": 68,
+      "goalWaistCm": [
+        84,
+        85
+      ],
+      "weeklyLossKg": 0.3
+    },
+    "targets": {
+      "kcalTraining": [
+        2200,
+        2300
+      ],
+      "kcalRest": [
+        2000,
+        2100
+      ],
+      "proteinG": 130,
+      "carbTraining": [
+        260,
+        290
+      ],
+      "carbRest": [
+        210,
+        240
+      ],
+      "fatG": [
+        65,
+        75
+      ],
+      "stepsTarget": 8000,
+      "sleepTargetH": 7,
+      "gatheringDayProteinBeforeG": 70
+    },
+    "schedule": {
+      "workoutTime": "20:00",
+      "tennisDay": "thu",
+      "tennisTime": "18:00",
+      "weekendWorkoutTime": "11:00"
+    },
+    "mealTimes": {
+      "training": [
+        {
+          "slot": "점심",
+          "time": "12:00",
+          "guide": "단백질 40g + 밥·고구마 + 채소"
+        },
+        {
+          "slot": "운동 전",
+          "time": "17:00",
+          "guide": "탄수화물 위주 + 단백질 30g"
+        },
+        {
+          "slot": "운동 후",
+          "time": "21:30",
+          "guide": "소화 편한 단백질 30~40g (그릭요거트, 프로틴, 두부)"
+        }
+      ],
+      "rest": [
+        {
+          "slot": "점심",
+          "time": "12:00",
+          "guide": "단백질 40g + 밥 + 채소"
+        },
+        {
+          "slot": "간식",
+          "time": "15:30",
+          "guide": "그릭요거트·달걀·프로틴 중 택1 (25~30g)"
+        },
+        {
+          "slot": "저녁",
+          "time": "19:00",
+          "guide": "단백질 40g + 채소 넉넉히 + 탄수화물 조금"
+        }
+      ],
+      "gathering": [
+        {
+          "slot": "점심",
+          "time": "12:00",
+          "guide": "단백질·채소 위주 (단백질 40g 이상)"
+        },
+        {
+          "slot": "모임 전",
+          "time": "모임 1~2시간 전",
+          "guide": "단백질 간식 30g (빈속 방지)"
+        },
+        {
+          "slot": "모임",
+          "time": "모임 시각",
+          "guide": "모임 대처 카드 참고"
+        }
+      ],
+      "tennis": [
+        {
+          "slot": "점심",
+          "time": "12:00",
+          "guide": "단백질 40g + 밥·고구마 + 채소"
+        },
+        {
+          "slot": "운동 전",
+          "time": "15:30",
+          "guide": "탄수화물 위주 + 단백질 20~30g (테니스 2~3시간 전)"
+        },
+        {
+          "slot": "운동 후",
+          "time": "20:00",
+          "guide": "단백질 40g + 밥 + 채소"
+        }
+      ],
+      "weekendTraining": [
+        {
+          "slot": "운동 전",
+          "time": "08:30",
+          "guide": "탄수화물 + 단백질 20~30g, 가볍게"
+        },
+        {
+          "slot": "운동 후",
+          "time": "13:00",
+          "guide": "단백질 40g + 밥 + 채소"
+        },
+        {
+          "slot": "저녁",
+          "time": "18:30",
+          "guide": "단백질 40g + 채소 넉넉히 + 탄수화물 조금"
+        }
+      ]
+    },
+    "homeEquipment": [
+      "스쿼트랙",
+      "바벨",
+      "원판",
+      "유틸리티 벤치"
+    ],
+    "loadIncrementKg": {
+      "dumbbell": 2,
+      "default": 2.5
+    },
+    "alcoholSojuEquiv": {
+      "소주": 1,
+      "맥주(500cc)": 2.7,
+      "하이볼": 1.5,
+      "와인": 2,
+      "막걸리": 2,
+      "위스키(샷)": 1.4,
+      "기타": 1
+    },
+    "alcoholLimitSojuGlasses": 4
+  },
+  "params": {
+    "sleepLowH": 6,
+    "fatigueHigh": 4,
+    "sorenessHigh": 4,
+    "alcoholHeavyDrinks": 4,
+    "overeatKcal": 500,
+    "overeatNextDayKcal": -200,
+    "overeatNextDaySteps": 3000,
+    "proteinLowG": 110,
+    "proteinBoostG": 15,
+    "progressionPct": 2.5,
+    "deloadPct": -5,
+    "weeklyStallKg": -0.1,
+    "weeklyFastLossKg": -0.6,
+    "weeklyKcalAdjust": 150,
+    "weeklyKcalCut": -150,
+    "waterWeightJumpKg": 0.5,
+    "saltySodiumMg": 4000
+  },
+  "safetyBounds": {
+    "kcalMin": 1700,
+    "kcalMax": 3200,
+    "proteinMinG": 100,
+    "weeklyLossMaxKg": 0.7,
+    "setsDelta": [
+      -2,
+      1
+    ],
+    "loadPct": [
+      -10,
+      10
+    ],
+    "setsRange": [
+      1,
+      5
+    ],
+    "maxConsecutiveStrengthDays": 2,
+    "noStrengthDates": [
+      "2027-01-07",
+      "2027-01-08",
+      "2027-01-09"
+    ]
+  },
+  "sessions": {
+    "lower": {
+      "label": "하체 데이",
+      "gym": [
+        {
+          "name": "백스쿼트",
+          "reps": "8-10"
+        },
+        {
+          "name": "루마니안 데드리프트",
+          "reps": "10"
+        },
+        {
+          "name": "불가리안 스플릿 스쿼트",
+          "reps": "10",
+          "perSide": true
+        },
+        {
+          "name": "힙쓰러스트",
+          "reps": "12"
+        },
+        {
+          "name": "팔로프 프레스",
+          "reps": "12",
+          "perSide": true
+        }
+      ],
+      "home": [
+        {
+          "name": "바벨 백스쿼트",
+          "reps": "8-10"
+        },
+        {
+          "name": "바벨 루마니안 데드리프트",
+          "reps": "10"
+        },
+        {
+          "name": "불가리안 스플릿 스쿼트(벤치)",
+          "reps": "10",
+          "perSide": true
+        },
+        {
+          "name": "바벨 힙쓰러스트(벤치)",
+          "reps": "12"
+        },
+        {
+          "name": "데드버그",
+          "reps": "10",
+          "perSide": true
+        }
+      ]
+    },
+    "upper": {
+      "label": "상체 데이",
+      "gym": [
+        {
+          "name": "벤치프레스",
+          "reps": "8-10"
+        },
+        {
+          "name": "랫풀다운 또는 풀업",
+          "reps": "8-10"
+        },
+        {
+          "name": "덤벨 숄더프레스",
+          "reps": "10"
+        },
+        {
+          "name": "시티드 로우",
+          "reps": "10"
+        },
+        {
+          "name": "페이스풀",
+          "reps": "15"
+        }
+      ],
+      "home": [
+        {
+          "name": "바벨 벤치프레스",
+          "reps": "8-10"
+        },
+        {
+          "name": "벤트오버 바벨 로우",
+          "reps": "10"
+        },
+        {
+          "name": "바벨 오버헤드프레스",
+          "reps": "8-10"
+        },
+        {
+          "name": "인버티드 로우(랙에 바 걸고)",
+          "reps": "10"
+        },
+        {
+          "name": "엎드려 Y-T-W 레이즈(벤치)",
+          "reps": "8",
+          "note": "각 동작 8회"
+        }
+      ]
+    },
+    "full": {
+      "label": "전신 데이",
+      "gym": [
+        {
+          "name": "트랩바 데드리프트",
+          "reps": "8"
+        },
+        {
+          "name": "인클라인 덤벨 프레스",
+          "reps": "10"
+        },
+        {
+          "name": "원암 덤벨 로우",
+          "reps": "10",
+          "perSide": true
+        },
+        {
+          "name": "워킹 런지",
+          "reps": "10",
+          "perSide": true
+        },
+        {
+          "name": "케이블 우드찹",
+          "reps": "12",
+          "perSide": true
+        }
+      ],
+      "home": [
+        {
+          "name": "바벨 데드리프트",
+          "reps": "8"
+        },
+        {
+          "name": "인클라인 바벨 프레스",
+          "reps": "10",
+          "note": "벤치 각도 조절이 안 되면 클로즈그립 벤치프레스"
+        },
+        {
+          "name": "펜들레이 로우",
+          "reps": "10"
+        },
+        {
+          "name": "바벨 리버스 런지",
+          "reps": "10",
+          "perSide": true
+        },
+        {
+          "name": "사이드 플랭크",
+          "reps": "30초",
+          "perSide": true
+        }
+      ]
+    },
+    "common": {
+      "warmup": "운동 전 5~10분 워밍업 + 첫 종목 가벼운 준비 세트 1~2개",
+      "homeSafety": "혼자 벤치프레스·스쿼트할 때 스쿼트랙 안전바를 끝내 높이에 맞추세요",
+      "firstWeekLoad": "복귀 주: 평소 무게의 60% 정도, 여력 3~4회"
+    }
+  },
+  "rules": [
+    {
+      "id": "recovery-sleep",
+      "source": "builtin",
+      "stage": "today",
+      "priority": 10,
+      "group": "recovery-low",
+      "enabled": true,
+      "when": {
+        "sleepH": {
+          "lt": "$sleepLowH"
+        }
+      },
+      "then": {
+        "setsDelta": -1,
+        "rirDelta": 1,
+        "note": "수면 부족: 종목당 1세트 줄이고 여력 1회 더 남기기"
+      },
+      "reason": "수면 부족은 근력·지구력 수행을 떨어뜨린다 (Craven 2022 메타분석)"
+    },
+    {
+      "id": "recovery-fatigue",
+      "source": "builtin",
+      "stage": "today",
+      "priority": 11,
+      "group": "recovery-low",
+      "enabled": true,
+      "when": {
+        "fatigue": {
+          "gte": "$fatigueHigh"
+        }
+      },
+      "then": {
+        "setsDelta": -1,
+        "rirDelta": 1,
+        "note": "피로 높음: 종목당 1세트 줄이고 여력 1회 더 남기기"
+      },
+      "reason": "피로가 높을 때 볼륨을 줄이면 회복과 다음 세션 수행에 유리하다"
+    },
+    {
+      "id": "soreness-defer",
+      "source": "builtin",
+      "stage": "today",
+      "priority": 20,
+      "enabled": true,
+      "when": {
+        "soreness": {
+          "gte": "$sorenessHigh"
+        }
+      },
+      "then": {
+        "defer": true,
+        "note": "근육통이 심해 오늘 근력 세션은 미루고 유산소·모빌리티로 대체"
+      },
+      "reason": "심한 근육통 상태의 고강도는 수행능력과 부상 위험 측면에서 불리하다"
+    },
+    {
+      "id": "alcohol-next-day",
+      "source": "builtin",
+      "stage": "today",
+      "priority": 30,
+      "enabled": true,
+      "when": {
+        "prevAlcoholDrinks": {
+          "gte": "$alcoholHeavyDrinks"
+        }
+      },
+      "then": {
+        "setsDelta": -1,
+        "rirDelta": 1,
+        "note": "전날 음주: 볼륨 줄이고 물 충분히"
+      },
+      "reason": "음주는 운동 후 근육 단백질 합성을 낮춘다 (Parr 2014)"
+    },
+    {
+      "id": "progression",
+      "source": "builtin",
+      "stage": "tomorrow",
+      "priority": 10,
+      "perExercise": true,
+      "enabled": true,
+      "when": {
+        "allSetsHitWithRir2": {
+          "eq": true
+        }
+      },
+      "then": {
+        "loadPct": "$progressionPct",
+        "note": "목표 횟수 달성 + 여력 2회 이상: 다음 같은 종목 무게 증가"
+      },
+      "reason": "점진적 과부하"
+    },
+    {
+      "id": "missed-reps",
+      "source": "builtin",
+      "stage": "tomorrow",
+      "priority": 11,
+      "perExercise": true,
+      "enabled": true,
+      "when": {
+        "missedRepsStreak": {
+          "gte": 2
+        }
+      },
+      "then": {
+        "loadPct": "$deloadPct",
+        "note": "목표 횟수 2회 연속 미달: 무게 낮추기"
+      },
+      "reason": "회복 부족 신호"
+    },
+    {
+      "id": "overeat-next-day",
+      "source": "builtin",
+      "stage": "tomorrow",
+      "priority": 20,
+      "enabled": true,
+      "when": {
+        "prevKcalDiff": {
+          "gte": "$overeatKcal"
+        },
+        "gathering": {
+          "eq": false
+        }
+      },
+      "then": {
+        "kcalDelta": "$overeatNextDayKcal",
+        "stepsDelta": "$overeatNextDaySteps",
+        "note": "어제 과식: 굶지 말고 칼로리 조금만 줄이고 더 걷기. 단백질은 그대로"
+      },
+      "reason": "하루 과식은 주간 평균으로 흡수된다. 극단적 보상은 다음 과식을 부른다"
+    },
+    {
+      "id": "protein-low",
+      "source": "builtin",
+      "stage": "tomorrow",
+      "priority": 30,
+      "enabled": true,
+      "when": {
+        "prevProteinG": {
+          "lt": "$proteinLowG"
+        }
+      },
+      "then": {
+        "note": "어제 단백질 부족: 첫 끼 단백질 +$proteinBoostG g (예: 닭가슴살 반 팩, 달걀 2개)"
+      },
+      "reason": "하루 단백질 1.6g/kg까지는 근육 증가 효과가 커진다 (Morton 2018 메타분석)"
+    },
+    {
+      "id": "after-gathering",
+      "source": "builtin",
+      "stage": "tomorrow",
+      "priority": 5,
+      "enabled": true,
+      "when": {
+        "gathering": {
+          "eq": true
+        }
+      },
+      "then": {
+        "stepsDelta": 2000,
+        "note": "모임 다음 날: 보상 없이 평소 식단 + 걷기 40분. 체중 증가는 대부분 수분"
+      },
+      "reason": "보상 없이 바로 평소로 돌아가는 것이 주간 결과에 가장 유리하다"
+    },
+    {
+      "id": "weekly-stall",
+      "source": "builtin",
+      "stage": "weekly",
+      "priority": 10,
+      "enabled": true,
+      "when": {
+        "weeklyWeightChangeKg": {
+          "gt": "$weeklyStallKg"
+        },
+        "weeklyWaistChangeCm": {
+          "gte": 0
+        }
+      },
+      "then": {
+        "targetDelta": {
+          "key": "kcalRest",
+          "delta": "$weeklyKcalCut"
+        },
+        "note": "체중·둘레 정체: 쉬는 날 칼로리 150kcal 줄이기"
+      },
+      "reason": "주간 체중·둘레가 정체되면 섭취를 소폭 줄인다"
+    },
+    {
+      "id": "weekly-too-fast",
+      "source": "builtin",
+      "stage": "weekly",
+      "priority": 11,
+      "enabled": true,
+      "when": {
+        "weeklyWeightChangeKg": {
+          "lt": "$weeklyFastLossKg"
+        },
+        "strengthTrendDown": {
+          "eq": true
+        }
+      },
+      "then": {
+        "targetDelta": {
+          "key": "kcalTraining",
+          "delta": "$weeklyKcalAdjust"
+        },
+        "note": "감량이 빠르고 근력 기록 하락: 근육 손실 방지 위해 운동일 칼로리 150kcal 늘리기"
+      },
+      "reason": "빠른 감량은 근육 손실 위험을 높인다"
+    }
+  ],
+  "gatherings": [
+    {
+      "date": "2026-11-28",
+      "time": "17:00",
+      "note": "청첩장 모임"
+    }
+  ],
+  "gatheringCard": [
+    "모임 전: 단백질 간식으로 빈속 피하기",
+    "안주: 회·수육·구이·두부·샐러드 먼저. 튀김·볶음밥·면 사리·전은 몇 젓가락만",
+    "술: 한도를 미리 정하기 (예: 소주 반 병 또는 하이볼 2잔). 술 한 잔에 물 한 잔",
+    "2차는 가능하면 넘기기",
+    "다음 날: 굶지 말고 평소 식단 + 걷기"
+  ],
+  "week1": [
+    {
+      "date": "2026-11-27",
+      "type": "full",
+      "note": "복귀 첫날. 종목별 무게 기록 → 2주차 무게 기준"
+    },
+    {
+      "date": "2026-11-28",
+      "type": "gathering",
+      "note": "청첩장 모임 17:00. 오전에 걷기 30분 가능하면 좋음"
+    },
+    {
+      "date": "2026-11-29",
+      "type": "walk",
+      "note": "모임 다음 날: 평소 식단. 마감 때 내일 측정 예고"
+    },
+    {
+      "date": "2026-11-30",
+      "type": "lower",
+      "note": "기준 측정: 체중 + 복부 둘레"
+    },
+    {
+      "date": "2026-12-01",
+      "type": "cardio"
+    },
+    {
+      "date": "2026-12-02",
+      "type": "upper",
+      "note": "다음 날 테니스라 하체 없음"
+    },
+    {
+      "date": "2026-12-03",
+      "type": "tennis",
+      "note": "테니스 2~3시간 전 식사. 1주차 점검. 마감 때 내일(12/4 금) 체중 측정 예고"
+    }
+  ]
+}

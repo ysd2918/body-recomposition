@@ -1,0 +1,130 @@
+import { useEffect, useMemo, useState } from 'react';
+import { setMeta, updateDay } from '../db/db';
+import { addDays, nowSeoulISO, shortLabel } from '../domain/date';
+import { emptyRecord } from '../domain/history';
+import { closeDay, setTarget, type WeeklySuggestion } from '../domain/review';
+import { Card, fmtRange, PlanCard, VerdictChip } from './components';
+import type { AppData } from './store';
+
+export function Close({ data, onBack }: { data: AppData; onBack: () => void }) {
+  const { today, cfg } = data;
+  const [date, setDate] = useState(today);
+  const rec = data.records[date] ?? emptyRecord(date);
+  const res = useMemo(() => closeDay(date, { ...data.input, records: { ...data.records, [date]: rec } }), [date, data.input, data.records, rec]);
+  const [note, setNote] = useState(rec.review?.consultNote ?? '');
+  const [applied, setApplied] = useState<string[]>([]);
+  useEffect(() => {
+    setNote(data.records[date]?.review?.consultNote ?? '');
+    // 날짜를 바꿀 때만 다시 채운다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date]);
+
+  const close = async () => {
+    await updateDay(date, (r) => {
+      r.review = {
+        closedAt: nowSeoulISO(),
+        verdicts: res.evaluation.verdicts,
+        comments: res.evaluation.comments,
+        cumulative: res.cumulative,
+        consultNote: note,
+        tomorrowDraft: res.tomorrow,
+      };
+    });
+    onBack();
+  };
+
+  const applyWeekly = async (s: WeeklySuggestion) => {
+    if (s.error) return;
+    await setMeta('settings', setTarget(cfg.settings, s.key, s.to));
+    setApplied((a) => [...a, s.ruleId]);
+  };
+
+  return (
+    <div className="screen">
+      <header className="top">
+        <button className="link" onClick={onBack}>
+          ← 뒤로
+        </button>
+        <div className="date-nav">
+          <button className="link" onClick={() => setDate(addDays(date, -1))} aria-label="전날">
+            ◀
+          </button>
+          <span className="date">{shortLabel(date)} 마감</span>
+          <button className="link" disabled={date >= today} onClick={() => setDate(addDays(date, 1))} aria-label="다음날">
+            ▶
+          </button>
+        </div>
+      </header>
+
+      {res.notice && (
+        <Card tone="warn">
+          <p className="strong">{res.notice}</p>
+        </Card>
+      )}
+
+      <Card title="오늘 평가">
+        <div className="chips">
+          {Object.entries(res.evaluation.verdicts).map(([k, v]) => (
+            <span key={k} className="chip-row">
+              {k} <VerdictChip v={v} />
+            </span>
+          ))}
+        </div>
+        <ul>
+          {res.evaluation.comments.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+      </Card>
+
+      {res.cumulative.length > 0 && (
+        <Card title="누적 점검">
+          <ul>
+            {res.cumulative.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {res.weekly && (
+        <Card title="주간 점검 (목요일)" tone="accent">
+          <p>{res.weekly.summary}</p>
+          {res.weekly.suggestions.map((s) => (
+            <div key={s.ruleId} className="suggest">
+              <p>{s.note}</p>
+              <p className="muted small">
+                {s.key}: {Array.isArray(s.from) ? fmtRange(s.from) : s.from} → {Array.isArray(s.to) ? fmtRange(s.to) : s.to} · {s.reason}
+              </p>
+              {s.error ? (
+                <p className="warn-line">적용 불가: {s.error}</p>
+              ) : applied.includes(s.ruleId) ? (
+                <p className="small">적용함</p>
+              ) : (
+                <button className="ghost small" onClick={() => applyWeekly(s)}>
+                  목표에 적용
+                </button>
+              )}
+            </div>
+          ))}
+        </Card>
+      )}
+
+      <Card title={`내일 계획 (앱 규칙안) · ${shortLabel(res.tomorrow.date)}`}>
+        <PlanCard plan={res.tomorrow} cfg={cfg} compact />
+      </Card>
+
+      <Card title="내 상담 의견">
+        <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="앱이 모르는 사정이나 질문 (예: 내일 야근이라 22시에나 운동 가능, 어깨가 불편함)" />
+      </Card>
+
+      <button className="primary wide" onClick={close}>
+        {rec.review ? '마감 다시 저장' : '오늘 마감'}
+      </button>
+      <button className="ghost wide" disabled title="2단계에서 추가">
+        Claude와 상담 (2단계에서 추가)
+      </button>
+      {rec.review && <p className="muted small center">마감: {rec.review.closedAt.slice(11, 16)}</p>}
+    </div>
+  );
+}

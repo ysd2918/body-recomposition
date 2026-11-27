@@ -1,0 +1,375 @@
+// 도메인 타입. React 의존 없음.
+
+export type ISODate = string; // YYYY-MM-DD (Asia/Seoul)
+export type Range = [number, number];
+
+export type SessionType = 'lower' | 'upper' | 'full' | 'tennis' | 'cardio' | 'rest' | 'walk' | 'gathering';
+export const SESSION_TYPES: SessionType[] = ['lower', 'upper', 'full', 'tennis', 'cardio', 'rest', 'walk', 'gathering'];
+export const STRENGTH_TYPES: SessionType[] = ['lower', 'upper', 'full'];
+export type Equipment = 'gym' | 'home';
+export type EquipmentChoice = Equipment | 'auto';
+export type PhaseId = 'return' | 'build' | 'peak';
+export type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export const DAY_KEYS: DayKey[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']; // getUTCDay 순서
+export type NutritionMode = 'training' | 'rest' | 'gathering' | 'peakLoad' | 'event';
+
+// ---------- seed / 설정 ----------
+
+export interface Phase {
+  id: PhaseId;
+  label: string;
+  from: ISODate;
+  to: ISODate;
+  defaultSets: number;
+  rir: Range;
+}
+
+export interface TemplateDay {
+  type: SessionType;
+  minutes?: number;
+  extraCardioMin?: number;
+  mobilityMin?: number;
+  note?: string;
+}
+
+export interface PeakDay {
+  date: ISODate;
+  type: SessionType;
+  workoutTime?: string;
+  minutes?: number;
+  mobilityMin?: number;
+  setsDelta?: number;
+  rir?: Range;
+  nutrition: {
+    mode: NutritionMode;
+    kcal?: Range;
+    carbG?: Range;
+    fatG?: Range;
+    sodiumMg?: Range;
+  };
+  meals?: MealSlot[];
+  note?: string;
+}
+
+export interface Program {
+  startDate: ISODate;
+  weddingDate: ISODate;
+  lastStrengthDate: ISODate;
+  alcoholFreeFrom: ISODate;
+  weekStartsOn: DayKey;
+  phases: Phase[];
+  peakWeek: PeakDay[];
+  peakNotes: string[];
+  weekTemplate: Record<DayKey, TemplateDay>;
+  measurementDays: Partial<Record<DayKey, ('weightKg' | 'waistCm')[]>>;
+}
+
+export interface MealSlot {
+  slot: string;
+  time: string;
+  guide: string;
+}
+
+export interface Targets {
+  kcalTraining: Range;
+  kcalRest: Range;
+  proteinG: number;
+  carbTraining: Range;
+  carbRest: Range;
+  fatG: Range;
+  stepsTarget: number;
+  sleepTargetH: number;
+  gatheringDayProteinBeforeG: number;
+}
+
+export interface Goals {
+  goalWeightKg: number;
+  goalWaistCm: Range;
+  weeklyLossKg: number;
+}
+
+export interface Settings {
+  profile: { sex: string; birthYear: number; heightCm: number; startWeightKg: number; startWaistCm: number };
+  goals: Goals;
+  targets: Targets;
+  schedule: { workoutTime: string; tennisDay: DayKey; tennisTime: string; weekendWorkoutTime: string };
+  mealTimes: Record<string, MealSlot[]>;
+  homeEquipment: string[];
+  loadIncrementKg: { dumbbell: number; default: number };
+  alcoholSojuEquiv: Record<string, number>;
+  alcoholLimitSojuGlasses: number;
+}
+
+export type Params = Record<string, number>;
+
+export interface SafetyBounds {
+  kcalMin: number;
+  kcalMax: number;
+  proteinMinG: number;
+  weeklyLossMaxKg: number;
+  setsDelta: Range;
+  loadPct: Range;
+  setsRange: Range;
+  maxConsecutiveStrengthDays: number;
+  noStrengthDates: ISODate[];
+}
+
+export interface SessionExercise {
+  name: string;
+  reps: string;
+  perSide?: boolean;
+  note?: string;
+}
+
+export interface SessionDef {
+  label: string;
+  gym: SessionExercise[];
+  home: SessionExercise[];
+}
+
+export interface Sessions {
+  lower: SessionDef;
+  upper: SessionDef;
+  full: SessionDef;
+  common: { warmup: string; homeSafety: string; firstWeekLoad: string };
+}
+
+// ---------- 규칙 ----------
+
+export type CmpValue = number | string | boolean;
+export interface Cmp {
+  lt?: CmpValue;
+  lte?: CmpValue;
+  gt?: CmpValue;
+  gte?: CmpValue;
+  eq?: CmpValue;
+}
+
+export const CONDITION_FIELDS = [
+  'sleepH', 'soreness', 'fatigue', 'gym', 'gathering',
+  'prevAlcoholDrinks', 'prevKcalDiff', 'prevProteinG', 'prevMissedWorkout',
+  'daysWithoutWorkout', 'dayOfWeek', 'session', 'equipment', 'phase',
+  'allSetsHitWithRir2', 'missedRepsStreak', 'weeklyWeightChangeKg', 'weeklyWaistChangeCm', 'strengthTrendDown',
+] as const;
+export type ConditionField = (typeof CONDITION_FIELDS)[number];
+
+export const TARGET_KEYS = [
+  'kcalTraining', 'kcalRest', 'proteinG', 'carbTraining', 'carbRest', 'fatG',
+  'weeklyLossKg', 'stepsTarget', 'sleepTargetH', 'goalWeightKg', 'goalWaistCm',
+] as const;
+export type TargetKey = (typeof TARGET_KEYS)[number];
+export const RANGE_TARGET_KEYS: TargetKey[] = ['kcalTraining', 'kcalRest', 'carbTraining', 'carbRest', 'fatG', 'goalWaistCm'];
+
+export type NumOrParam = number | string; // "$name" 참조 허용
+
+export interface Action {
+  setsDelta?: NumOrParam;
+  rirDelta?: NumOrParam;
+  loadPct?: NumOrParam;
+  swap?: Record<string, string>;
+  session?: SessionType;
+  defer?: boolean;
+  kcalDelta?: NumOrParam;
+  proteinDelta?: NumOrParam;
+  stepsDelta?: NumOrParam;
+  targetDelta?: { key: TargetKey; delta: NumOrParam };
+  note?: string;
+}
+
+export type RuleStage = 'today' | 'tomorrow' | 'weekly';
+
+export interface Rule {
+  id: string;
+  source: 'builtin' | 'judgment';
+  stage: RuleStage;
+  priority: number;
+  when: Partial<Record<ConditionField, Cmp>>;
+  then: Action;
+  until?: ISODate;
+  enabled: boolean;
+  reason: string;
+  createdBy?: string;
+  group?: string;
+  perExercise?: boolean;
+}
+
+export interface Gathering {
+  date: ISODate;
+  time: string;
+  note: string;
+}
+
+export interface Seed {
+  version: number;
+  program: Program;
+  settings: Settings;
+  params: Params;
+  safetyBounds: SafetyBounds;
+  sessions: Sessions;
+  rules: Rule[];
+  gatherings: Gathering[];
+  gatheringCard: string[];
+  week1: { date: ISODate; type: SessionType; note?: string }[];
+}
+
+// ---------- 하루 기록 ----------
+
+export interface Checkin {
+  sleepH: number | null;
+  soreness: number | null;
+  fatigue: number | null;
+  gym: boolean | null;
+  weightKg?: number | null;
+  waistCm?: number | null;
+}
+
+export interface SetLog {
+  kg: number | null;
+  reps: number | null;
+  rir: number | null;
+}
+
+export type ExerciseStatus = 'done' | 'skipped' | 'pending';
+
+export interface ExerciseLog {
+  name: string;
+  reps?: string; // 목표 횟수 (계획에서 복사)
+  sets: SetLog[];
+  status: ExerciseStatus;
+}
+
+export interface FoodItemLog {
+  foodId?: string;
+  name: string;
+  qty: number;
+  unanalyzed?: boolean;
+}
+
+export interface MealLog {
+  slot: string;
+  time: string;
+  items: FoodItemLog[];
+}
+
+export interface AlcoholLog {
+  kind: string;
+  count: number;
+}
+
+export interface DayLog {
+  exercises: ExerciseLog[];
+  cardio: { kind: string; min: number }[];
+  tennis: { min: number; intensity: '가벼움' | '보통' | '강함' } | null;
+  meals: MealLog[];
+  steps: number | null;
+  alcohol: AlcoholLog[];
+  memo: string;
+  skippedSecondRound?: boolean | null;
+}
+
+export type Verdict = '달성' | '부분' | '미달' | '해당 없음';
+
+export interface Review {
+  closedAt: string;
+  verdicts: Record<string, Verdict>;
+  comments: string[];
+  cumulative: string[];
+  consultNote: string;
+  tomorrowDraft: Plan | null;
+}
+
+export interface DayRecord {
+  date: ISODate;
+  updatedAt: string;
+  checkin: Checkin | null;
+  gathering: { time: string; note: string } | null;
+  plan: Plan | null; // 마지막으로 확정된 계획 스냅샷
+  log: DayLog;
+  review: Review | null;
+}
+
+// ---------- 계획 ----------
+
+export interface Reason {
+  ruleId: string;
+  text: string;
+  detail?: string;
+}
+
+export interface PlanExercise {
+  name: string;
+  sets: number;
+  reps: string;
+  targetKg: number | null;
+  rir: Range;
+  perSide?: boolean;
+  note?: string;
+  lastKg?: number | null;
+  reasons?: Reason[];
+}
+
+export interface Plan {
+  date: ISODate;
+  type: SessionType;
+  baseType: SessionType;
+  equipment: EquipmentChoice;
+  phase: PhaseId | null;
+  workoutTime: string | null;
+  exercises: PlanExercise[];
+  cardioMin: number;
+  walkMin: number;
+  mobilityMin: number;
+  deferred: boolean; // 오늘 근력 세션을 미룸
+  movedFrom?: string; // 재배치로 옮겨온 세션 설명
+  nutrition: {
+    mode: NutritionMode;
+    kcal: Range | null;
+    proteinG: number;
+    carbG: Range | null;
+    fatG: Range | null;
+    sodiumMg: Range | null;
+    stepsTarget: number;
+  };
+  meals: MealSlot[];
+  notes: string[];
+  reasons: Reason[];
+  weekStrength: { planned: number; done: number };
+}
+
+export interface Food {
+  id: string;
+  name: string;
+  serving: string;
+  kcal: number;
+  protein: number;
+  carb: number;
+  fat: number;
+  sodiumMg: number;
+  category?: string;
+  custom?: boolean;
+}
+
+export interface NutritionTotals {
+  kcal: number;
+  protein: number;
+  carb: number;
+  fat: number;
+  sodiumMg: number;
+  unanalyzed: string[];
+  itemCount: number;
+}
+
+// 엔진 입력 묶음
+export interface Config {
+  program: Program;
+  settings: Settings;
+  params: Params;
+  bounds: SafetyBounds;
+  sessions: Sessions;
+  rules: Rule[];
+  gatherings: Gathering[];
+  gatheringCard: string[];
+  week1: Seed['week1'];
+}
+
+export type RecordMap = Record<ISODate, DayRecord>;

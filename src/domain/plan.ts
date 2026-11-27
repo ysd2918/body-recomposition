@@ -1,0 +1,330 @@
+import { boundDelta, boundKcal, boundProtein, boundSets, breaksConsecutive, isNoStrengthDate, isStrength, type Clip } from './bounds';
+import { addDays, dayKey, dayLabel, isWeekend, minToTime, timeToMin } from './date';
+import { allSetsHitWithRir2, daysWithoutWorkout, exerciseHistory, maxKg, missedRepsStreak, strengthDone, workingSets } from './history';
+import { hasFoodLog, mealTotals, sojuGlasses, type FoodIndex } from './nutrition';
+import { activeRules, evaluate, isExerciseOnly, type Matched, type RuleContext } from './rules';
+import { baseDay, gatheringFor, peakDay, phaseFor, SESSION_LABEL, weekSchedule } from './schedule';
+import type { Config, Equipment, EquipmentChoice, ISODate, MealSlot, NutritionMode, Plan, PlanExercise, Range, Reason, RecordMap, SessionType } from './types';
+
+export interface PlanInput {
+  cfg: Config;
+  records: RecordMap;
+  foods: FoodIndex;
+  today: ISODate; // 실제 오늘 (지난날·앞날 구분용)
+}
+
+function nutritionModeFor(type: SessionType): NutritionMode {
+  return isStrength(type) || type === 'tennis' ? 'training' : 'rest';
+}
+
+/** 규칙 없이 정한 그날 kcal 목표 (전날 과식 판정용) */
+function baseKcalFor(date: ISODate, input: PlanInput): Range | null {
+  const snap = input.records[date]?.plan;
+  if (snap) return snap.nutrition.kcal;
+  const { cfg } = input;
+  if (gatheringFor(date, cfg, input.records)) return null;
+  const peak = peakDay(date, cfg);
+  if (peak?.nutrition.kcal) return peak.nutrition.kcal;
+  if (peak?.nutrition.mode === 'event') return null;
+  const mode = peak?.nutrition.mode ?? nutritionModeFor(baseDay(date, cfg).type);
+  return mode === 'training' ? cfg.settings.targets.kcalTraining : cfg.settings.targets.kcalRest;
+}
+
+export function roundLoad(kg: number, pct: number, increment: number): number {
+  const raw = kg * (1 + pct / 100);
+  if (pct > 0) return Math.max(Math.ceil(raw / increment - 1e-9) * increment, kg + increment);
+  if (pct < 0) return Math.floor(raw / increment + 1e-9) * increment;
+  return kg;
+}
+
+export function incrementFor(name: string, cfg: Config): number {
+  return name.includes('덤벨') ? cfg.settings.loadIncrementKg.dumbbell : cfg.settings.loadIncrementKg.default;
+}
+
+export function gatheringMeals(time: string, cfg: Config): MealSlot[] {
+  const base = cfg.settings.mealTimes.gathering;
+  const t = timeToMin(time) ?? 17 * 60;
+  const lunch = base[0];
+  const pre = base[1];
+  const out: MealSlot[] = [];
+  if (t >= 14 * 60) out.push({ ...lunch, time: '12:00' });
+  else out.push({ slot: '아침', time: minToTime(Math.max(7 * 60, t - 4 * 60)), guide: lunch.guide });
+  out.push({ ...pre, time: minToTime(t - 90) });
+  out.push({ slot: '모임', time, guide: base[2].guide });
+  return out;
+}
+
+function mealsFor(type: SessionType, workoutTime: string | null, mode: NutritionMode, cfg: Config): MealSlot[] {
+  const mt = cfg.settings.mealTimes;
+  if (mode === 'rest' || mode === 'event') return mt.rest;
+  if (type === 'tennis') return mt.tennis;
+  if (workoutTime && (timeToMin(workoutTime) ?? 0) < 15 * 60) return mt.weekendTraining;
+  return mt.training;
+}
+
+/** 주변 날짜의 근력 여부: 과거는 실제 수행, 앞날은 일정 */
+function strengthAtFactory(date: ISODate, input: PlanInput) {
+  const { cfg, records, today } = input;
+  const cache = new Map<ISODate, ReturnType<typeof weekSchedule>>();
+  return (d: ISODate): boolean => {
+    if (d < today) return strengthDone(records[d]);
+    if (d === date) return false;
+    const key = d;
+    let ws = [...cache.values()].find((w) => w.days[key]);
+    if (!ws) {
+      ws = weekSchedule(d, cfg, records, today);
+      cache.set(d, ws);
+    }
+    return isStrength(ws.days[d]?.type);
+  };
+}
+
+/**
+ * 하루 계획 계산 (SPEC §4.1).
+ * 1 주간 틀+단계 → 2 모임일·재배치 → 3 규칙(전날 결과 → tomorrow 단계, 체크인 → today 단계) → 4 판단 기록(2단계) → 5 안전 범위
+ */
+export function buildPlan(date: ISODate, input: PlanInput): Plan {
+  const { cfg, records, foods } = input;
+  const params = cfg.params;
+  const reasons: Reason[] = [];
+  const notes: string[] = [];
+  const clips: Clip[] = [];
+
+  // 1·2. 일정
+  const week = weekSchedule(date, cfg, records, input.today, date);
+  const sd = week.days[date];
+  const base = baseDay(date, cfg);
+  const phase = phaseFor(date, cfg);
+  const peak = base.peak;
+  const gathering = gatheringFor(date, cfg, records);
+  const rec = records[date];
+  let type: SessionType = sd.type;
+
+  if (base.source === 'none') {
+    reasons.push({ ruleId: 'base-week', text: '프로그램 기간 밖' });
+  } else if (peak) {
+    reasons.push({ ruleId: 'peak-week', text: `피크위크 날짜별 계획: ${SESSION_LABEL[peak.type]}` });
+  } else {
+    reasons.push({ ruleId: 'base-week', text: `${dayLabel(date)}요일 ${SESSION_LABEL[base.type]} (주간 기본 틀)` });
+  }
+  if (phase) reasons.push({ ruleId: 'phase', text: `${phase.label} 단계 (${phase.from.slice(5)}~${phase.to.slice(5)}): 여력 ${phase.rir[0]}~${phase.rir[1]}회` });
+  if (gathering) {
+    type = 'gathering';
+    reasons.push({ ruleId: 'gathering', text: `청첩장 모임 ${gathering.time}: 운동 제거, 식단 목표 대신 모임 대처 카드` });
+  }
+  if (sd.movedFrom) reasons.push({ ruleId: 'reschedule', text: `옮겨온 세션: ${sd.movedFrom}`, detail: '주 3회 근력 확보 (Schoenfeld 2016/2019: 주간 총 볼륨이 중요)' });
+  if (base.note) notes.push(base.note);
+
+  // 3. 규칙 문맥
+  const prevDate = addDays(date, -1);
+  const prev = records[prevDate];
+  const prevGathering = !!gatheringFor(prevDate, cfg, records);
+  const prevKcal = baseKcalFor(prevDate, input);
+  const prevTotals = prev && hasFoodLog(prev.log) ? mealTotals(prev.log.meals, foods) : null;
+  const prevBase = baseDay(prevDate, cfg);
+  const common: RuleContext = {
+    prevAlcoholDrinks: prev ? sojuGlasses(prev.log.alcohol, cfg.settings) : undefined,
+    prevKcalDiff: prevTotals && prevKcal ? prevTotals.kcal - prevKcal[1] : undefined,
+    prevProteinG: prevTotals ? prevTotals.protein : undefined,
+    prevMissedWorkout: prevDate >= cfg.program.startDate && prevDate < input.today ? isStrength(prevBase.type) && !strengthDone(prev) : undefined,
+    daysWithoutWorkout: daysWithoutWorkout(records, date, cfg.program.startDate),
+    dayOfWeek: dayKey(date),
+    session: type,
+    phase: phase?.id,
+  };
+  const c = rec?.checkin;
+  const equipment: EquipmentChoice = c?.gym === true ? 'gym' : c?.gym === false ? 'home' : 'auto';
+  const tomorrowCtx: RuleContext = {
+    ...common,
+    equipment: 'auto',
+    sleepH: prev?.checkin?.sleepH,
+    soreness: prev?.checkin?.soreness,
+    fatigue: prev?.checkin?.fatigue,
+    gym: prev?.checkin?.gym,
+    gathering: prevGathering,
+  };
+  const todayCtx: RuleContext = {
+    ...common,
+    equipment,
+    sleepH: c?.sleepH,
+    soreness: c?.soreness,
+    fatigue: c?.fatigue,
+    gym: c?.gym,
+    gathering: !!gathering,
+  };
+  const strengthDay = isStrength(type);
+  const relevant = (a: Matched['action']) => !isExerciseOnly(a) || strengthDay;
+  const tm = evaluate(activeRules(cfg.rules, 'tomorrow', date), tomorrowCtx, params, relevant);
+  const td = evaluate(activeRules(cfg.rules, 'today', date), todayCtx, params, relevant);
+  let matched = [...tm.matched, ...td.matched];
+  for (const e of [...tm.errors, ...td.errors]) notes.push(`규칙 오류: ${e}`);
+
+  // 세션 변경·미루기
+  let deferred = false;
+  if (type !== 'gathering') {
+    for (const m of matched) {
+      if (m.action.session && m.action.session !== type) type = m.action.session;
+    }
+    if (isStrength(type) && matched.some((m) => m.action.defer)) {
+      deferred = true;
+      type = 'cardio';
+      matched = matched.filter((m) => m.action.defer || !isExerciseOnly(m.action));
+    }
+  }
+  for (const m of matched) {
+    reasons.push({ ruleId: m.rule.id, text: m.action.note ?? m.rule.id, detail: m.rule.reason + (m.rule.source === 'judgment' && m.rule.createdBy ? ` (판단 기록 ${m.rule.createdBy})` : '') });
+  }
+
+  let setsDelta = 0;
+  let rirDelta = 0;
+  let loadPct = 0;
+  let kcalDelta = 0;
+  let proteinDelta = 0;
+  let stepsDelta = 0;
+  const swap: Record<string, string> = {};
+  for (const { action: a } of matched) {
+    setsDelta += a.setsDelta ?? 0;
+    rirDelta += a.rirDelta ?? 0;
+    loadPct += a.loadPct ?? 0;
+    kcalDelta += a.kcalDelta ?? 0;
+    proteinDelta += a.proteinDelta ?? 0;
+    stepsDelta += a.stepsDelta ?? 0;
+    Object.assign(swap, a.swap ?? {});
+  }
+  setsDelta = boundDelta(setsDelta, cfg.bounds.setsDelta, '세트 조정', clips);
+  loadPct = boundDelta(loadPct, cfg.bounds.loadPct, '무게 조정(%)', clips);
+
+  // 5. 근력 금지일·연속 한도
+  if (isStrength(type) && (isNoStrengthDate(date, cfg.bounds) || date > cfg.program.lastStrengthDate)) {
+    clips.push({ text: `${date}는 근력운동 금지일이라 걷기로 바꿈` });
+    type = 'walk';
+  }
+  if (isStrength(type) && breaksConsecutive(date, strengthAtFactory(date, input), cfg.bounds.maxConsecutiveStrengthDays, addDays)) {
+    clips.push({ text: `근력 ${cfg.bounds.maxConsecutiveStrengthDays + 1}일 연속이 되어 유산소로 바꿈` });
+    type = 'cardio';
+  }
+
+  // 운동 시각
+  const sch = cfg.settings.schedule;
+  let workoutTime: string | null = null;
+  if (type === 'tennis') workoutTime = sch.tennisTime;
+  else if (isStrength(type)) workoutTime = peak?.workoutTime ?? (isWeekend(date) ? sch.weekendWorkoutTime : sch.workoutTime);
+  else if (type === 'cardio') workoutTime = isWeekend(date) ? sch.weekendWorkoutTime : sch.workoutTime;
+
+  // 종목
+  const exercises: PlanExercise[] = [];
+  const equip: Equipment = equipment === 'home' ? 'home' : 'gym';
+  if (isStrength(type) && phase) {
+    const def = cfg.sessions[type as 'lower' | 'upper' | 'full'];
+    const exRules = activeRules(cfg.rules, 'tomorrow', date, true);
+    for (const ex of def[equip]) {
+      const name = swap[ex.name] ?? ex.name;
+      const hist = exerciseHistory(records, name, date);
+      const last = hist[0];
+      const recentSets = hist.slice(0, 3).map((h) => workingSets(h.log).length);
+      const baseSets = recentSets.length ? Math.max(...recentSets) : phase.defaultSets;
+      const rir: Range = peak?.rir ?? phase.rir;
+      const lastKg = last ? maxKg(last.log) : null;
+      const exReasons: Reason[] = [];
+      let pct = 0;
+      if (last) {
+        const ctx: RuleContext = {
+          ...common,
+          session: type,
+          allSetsHitWithRir2: allSetsHitWithRir2(last.log, ex.reps),
+          missedRepsStreak: missedRepsStreak(hist, ex.reps),
+        };
+        const r = evaluate(exRules, ctx, params);
+        for (const m of r.matched) {
+          pct += m.action.loadPct ?? 0;
+          exReasons.push({ ruleId: m.rule.id, text: m.action.note ?? m.rule.id, detail: `${m.rule.reason} (지난 ${last.date.slice(5)})` });
+        }
+      }
+      pct = boundDelta(pct + loadPct, cfg.bounds.loadPct, `${name} 무게 조정(%)`, clips);
+      const targetKg = lastKg ? roundLoad(lastKg, pct, incrementFor(name, cfg)) : null;
+      exercises.push({
+        name,
+        sets: boundSets(baseSets + (peak?.setsDelta ?? 0) + setsDelta, cfg.bounds),
+        reps: ex.reps,
+        targetKg,
+        rir: [rir[0] + rirDelta, rir[1] + rirDelta],
+        perSide: ex.perSide,
+        note: ex.note,
+        lastKg,
+        reasons: exReasons,
+      });
+    }
+    if (exercises.every((e) => e.lastKg === null) && phase.id === 'return') notes.push(cfg.sessions.common.firstWeekLoad);
+  }
+
+  // 유산소·걷기
+  let cardioMin = 0;
+  let walkMin = 0;
+  let mobilityMin = 0;
+  const tpl = base.template;
+  if (deferred) {
+    cardioMin = 20;
+    mobilityMin = 20;
+  } else if (sd.movedFrom && isStrength(type)) {
+    cardioMin = sd.cardioAfterMin ?? 0;
+  } else if (type === 'cardio') cardioMin = peak?.minutes ?? tpl?.minutes ?? 30;
+  else if (type === 'walk') {
+    walkMin = peak?.minutes ?? tpl?.minutes ?? 30;
+    mobilityMin = peak?.mobilityMin ?? tpl?.mobilityMin ?? 0;
+  } else if (type === base.type && isStrength(type)) cardioMin = tpl?.extraCardioMin ?? 0;
+
+  // 영양
+  const t = cfg.settings.targets;
+  let mode: NutritionMode = gathering ? 'gathering' : peak && type === peak.type ? peak.nutrition.mode : nutritionModeFor(type);
+  if (deferred) mode = 'rest';
+  let kcal: Range | null = null;
+  let carbG: Range | null = null;
+  let fatG: Range | null = t.fatG;
+  let sodiumMg: Range | null = peak?.nutrition.sodiumMg ?? null;
+  if (mode === 'training') {
+    kcal = t.kcalTraining;
+    carbG = t.carbTraining;
+  } else if (mode === 'rest') {
+    kcal = t.kcalRest;
+    carbG = t.carbRest;
+  } else if (mode === 'peakLoad') {
+    kcal = peak?.nutrition.kcal ?? t.kcalTraining;
+    carbG = peak?.nutrition.carbG ?? t.carbTraining;
+    fatG = peak?.nutrition.fatG ?? t.fatG;
+  } else {
+    fatG = null;
+    sodiumMg = mode === 'event' ? null : sodiumMg;
+  }
+  if (kcal && kcalDelta) kcal = [kcal[0] + kcalDelta, kcal[1] + kcalDelta];
+  kcal = boundKcal(kcal, cfg.bounds, clips);
+  const isGathering = mode === 'gathering';
+  const proteinG = isGathering ? t.gatheringDayProteinBeforeG : boundProtein(t.proteinG + proteinDelta, cfg.bounds, clips, mode === 'event');
+
+  const meals = gathering ? gatheringMeals(gathering.time, cfg) : peak?.meals ?? mealsFor(type, workoutTime, mode, cfg);
+
+  if (date >= cfg.program.alcoholFreeFrom && date <= cfg.program.weddingDate) notes.push('금주 기간');
+  if (week.dropped.length) {
+    for (const d of week.dropped) notes.push(`이번 주 ${d.from.map((f) => dayLabel(f)).join('·')}요일 근력은 자리가 없어 빠짐 → 이번 주 근력 ${week.strengthPlanned}회`);
+  }
+  for (const cl of clips) reasons.push({ ruleId: 'safety', text: `안전 범위: ${cl.text}` });
+
+  return {
+    date,
+    type,
+    baseType: base.type,
+    equipment,
+    phase: phase?.id ?? null,
+    workoutTime,
+    exercises,
+    cardioMin,
+    walkMin,
+    mobilityMin,
+    deferred,
+    movedFrom: sd.movedFrom,
+    nutrition: { mode, kcal, proteinG, carbG, fatG, sodiumMg, stepsTarget: t.stepsTarget + stepsDelta },
+    meals,
+    notes,
+    reasons,
+    weekStrength: { planned: week.strengthPlanned, done: week.strengthDone },
+  };
+}
