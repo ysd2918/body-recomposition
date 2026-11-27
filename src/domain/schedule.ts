@@ -1,5 +1,5 @@
 import { breaksConsecutive, isNoStrengthDate, isStrength } from './bounds';
-import { addDays, dayKey, dayLabel, diffDays, weekDates } from './date';
+import { addDays, dayKey, dayLabel, diffDays, shortLabel, weekDates } from './date';
 import { strengthDone } from './history';
 import type { Config, DayKey, ISODate, PeakDay, Phase, RecordMap, SessionType, TemplateDay } from './types';
 
@@ -169,6 +169,41 @@ export function weekSchedule(date: ISODate, cfg: Config, records: RecordMap, tod
   }
 
   return { days, dropped, strengthPlanned: planned, strengthDone: done };
+}
+
+// ---------- 주간 일정 보기 ----------
+
+export interface WeekLine {
+  date: ISODate;
+  type: SessionType;
+  text: string; // "12/8 (화) 하체 데이 ← 월요일 하체 데이"
+}
+
+/** 프로그램 주 일정을 한 줄씩 (오늘 화면·모임일 등록 확인용) */
+export function weekOverview(date: ISODate, cfg: Config, records: RecordMap, today: ISODate): { lines: WeekLine[]; dropped: string[]; strength: number } {
+  const ws = weekSchedule(date, cfg, records, today);
+  const lines = weekDates(date, cfg.program.weekStartsOn)
+    .filter((d) => d >= cfg.program.startDate && d <= cfg.program.weddingDate)
+    .map((d) => {
+      const sd = ws.days[d];
+      const g = sd.type === 'gathering' ? gatheringFor(d, cfg, records) : null;
+      let text = `${shortLabel(d)} ${SESSION_LABEL[sd.type]}`;
+      if (g) text += ` ${g.time}`;
+      if (sd.movedFrom) text += ` ← ${sd.movedFrom}`;
+      if (d < today && isStrength(sd.baseType) && !sd.movedFrom && !strengthDone(records[d]) && sd.type !== 'gathering') text += ' (빠짐)';
+      return { date: d, type: sd.type, text };
+    });
+  const dropped = ws.dropped.map((x) => `${x.from.map((f) => `${dayLabel(f)}요일`).join('·')} ${SESSION_LABEL[x.type]}는 이번 주에 옮길 자리가 없어 빠짐`);
+  return { lines, dropped, strength: ws.strengthPlanned };
+}
+
+/** 모임일을 등록하면 그 주 근력이 어떻게 바뀌는지 한 줄 */
+export function gatheringImpact(date: ISODate, cfg: Config, records: RecordMap, today: ISODate): string {
+  const ov = weekOverview(date, cfg, records, today);
+  if (peakDay(date, cfg)) return '피크위크: 그날 계획만 모임으로 바뀌고 다른 날로 옮기지 않아요';
+  const moved = ov.lines.filter((l) => l.text.includes('←')).map((l) => l.text);
+  const parts = [...moved, ...ov.dropped];
+  return parts.length ? `${parts.join(' / ')} · 이번 주 근력 ${ov.strength}회` : `그 주 근력 일정은 그대로 · 이번 주 근력 ${ov.strength}회`;
 }
 
 // ---------- 측정 ----------

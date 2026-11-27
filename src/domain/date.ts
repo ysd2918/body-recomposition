@@ -68,9 +68,9 @@ export function timeSeoul(now: Date = new Date()): string {
   return seoulTime.format(now).replace(/^24/, '00');
 }
 
-/** +09:00 오프셋 ISO 문자열 */
+/** +09:00 오프셋 ISO 문자열 (밀리초까지: 동기화 순서 비교용) */
 export function nowSeoulISO(now: Date = new Date()): string {
-  return `${todaySeoul(now)}T${timeSeoul(now)}:00+09:00`;
+  return new Date(now.getTime() + 9 * 3600000).toISOString().replace('Z', '+09:00');
 }
 
 /** 프로그램 주 시작일 (weekStartsOn 이전 같은 요일) */

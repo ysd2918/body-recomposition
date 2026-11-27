@@ -347,6 +347,7 @@ export interface Food {
   sodiumMg: number;
   category?: string;
   custom?: boolean;
+  updatedAt?: string; // 내 음식만 (동기화용)
 }
 
 export interface NutritionTotals {

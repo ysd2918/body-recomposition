@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dayKey, todaySeoul, weekDates, weekStart } from './date';
+import { addDays, dayKey, nowSeoulISO, todaySeoul, weekDates, weekStart } from './date';
 import { buildPlan } from './plan';
-import { baseDay, measurementDue, measurementNotice, phaseFor, weekSchedule } from './schedule';
+import { baseDay, gatheringImpact, measurementDue, measurementNotice, phaseFor, weekOverview, weekSchedule } from './schedule';
 import { cfg, checkin, doneEx, input, rec, recs } from './testutil';
 
 describe('날짜 (Asia/Seoul)', () => {
@@ -165,5 +165,51 @@ describe('측정', () => {
     expect(measurementNotice('2026-12-03', c)).not.toContain('줄자');
     expect(measurementNotice('2026-12-01', c)).toBeNull();
     expect(measurementNotice('2027-01-08', c)).toBeNull();
+  });
+});
+
+describe('모임일 미리 등록 (설정 gatherings)', () => {
+  const fri = rec('2026-12-04', { log: { ...rec('x').log, exercises: [doneEx('트랩바 데드리프트', 60, [8, 8, 8])] } });
+  const withG = (date: string, time = '19:00') =>
+    cfg((c) => {
+      c.gatherings = [...c.gatherings, { date, time, note: '청첩장 모임' }];
+    });
+  it('미리 등록한 평일 모임은 그날 근력을 같은 주 다른 날로 옮긴다', () => {
+    const c = withG('2026-12-07');
+    const ws = weekSchedule('2026-12-07', c, recs(fri), '2026-12-05');
+    expect(ws.days['2026-12-07'].type).toBe('gathering');
+    // 같은 주 가장 이른 빈자리(토 휴식)로
+    expect(ws.days['2026-12-05'].type).toBe('lower');
+    expect(ws.days['2026-12-05'].movedFrom).toContain('월요일');
+    const p = buildPlan('2026-12-07', input(recs(fri), '2026-12-05', c));
+    expect(p.type).toBe('gathering');
+  });
+  it('등록 영향 문장', () => {
+    const c = withG('2026-12-07');
+    expect(gatheringImpact('2026-12-07', c, recs(fri), '2026-12-05')).toContain('12/5 (토) 하체 데이 ← 월요일 하체 데이');
+  });
+  it('주간 일정 보기에 모임 시각과 옮긴 세션', () => {
+    const c = withG('2026-12-07');
+    const ov = weekOverview('2026-12-07', c, recs(fri), '2026-12-05');
+    expect(ov.lines.map((l) => l.text)).toContain('12/7 (월) 모임일 19:00');
+    expect(ov.strength).toBe(3);
+  });
+  it('피크위크 모임은 옮기지 않는다', () => {
+    const c = withG('2027-01-03');
+    expect(gatheringImpact('2027-01-03', c, recs(), '2027-01-01')).toContain('피크위크');
+    expect(weekSchedule('2027-01-03', c, recs(), '2027-01-01').days['2027-01-03'].type).toBe('gathering');
+  });
+  it('기록의 모임 취소(gathering=null)는 등록된 모임을 지우지 않는다 → 설정에서 지워야 함', () => {
+    const c = withG('2026-12-07');
+    const r = recs(fri, rec('2026-12-07', { gathering: null }));
+    expect(weekSchedule('2026-12-07', c, r, '2026-12-05').days['2026-12-07'].type).toBe('gathering');
+  });
+});
+
+describe('시각 문자열', () => {
+  it('서울 기준 밀리초까지, 순서 비교가 된다', () => {
+    expect(nowSeoulISO(new Date('2026-11-27T14:59:30.123Z'))).toBe('2026-11-27T23:59:30.123+09:00');
+    expect(nowSeoulISO(new Date('2026-11-27T15:00:00.000Z'))).toBe('2026-11-28T00:00:00.000+09:00');
+    expect(nowSeoulISO(new Date('2026-11-27T06:20:00.001Z')) > '2026-11-27T15:20:00+09:00').toBe(true);
   });
 });

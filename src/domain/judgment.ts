@@ -347,7 +347,7 @@ function validateRule(x: unknown, rules: Rule[], date: ISODate, cfg: Config, par
   return { change, rules: rules.map((r, i) => (i === idx ? rule : r)) };
 }
 
-function validateFood(x: unknown): JudgmentFood | string {
+export function validateFood(x: unknown): JudgmentFood | string {
   if (!isObj(x)) return '음식은 객체여야 합니다';
   const bad = unknownKeys(x, FOOD_KEYS);
   if (bad.length) return `모르는 필드: ${bad.join(', ')}`;
@@ -531,30 +531,40 @@ export function computeChanges(record: JudgmentRecord, state: JudgmentState): Ch
   }
 
   // 같은 이름의 미분석 항목 채우기
-  const days: DayRecord[] = [];
-  if (foodsPut.length) {
-    const byName = new Map(foodsPut.map((f) => [normName(f.name), f]));
-    for (const d of Object.keys(state.records).sort()) {
-      const rec = state.records[d];
-      let changed: DayRecord | null = null;
-      rec.log.meals.forEach((m, mi) =>
-        m.items.forEach((it, ii) => {
-          const f = it.unanalyzed ? byName.get(normName(it.name)) : undefined;
-          if (!f) return;
-          changed ??= structuredClone(rec);
-          const after = { ...it, foodId: f.id, unanalyzed: false };
-          changed.log.meals[mi].items[ii] = after;
-          undo.fills.push({ date: d, meal: mi, item: ii, before: it, after });
-          lines.push({ section: '미분석 채움', label: `${shortLabel(d)} ${m.slot}`, before: `${it.name} (미분석)`, after: `${f.name} ${it.qty}인분` });
-        }),
-      );
-      if (changed) days.push(changed);
-    }
-  }
+  const filled = fillUnanalyzed(state.records, foodsPut);
+  const days = filled.days;
+  undo.fills.push(...filled.fills);
+  lines.push(...filled.lines);
 
   if (record.memo) lines.push({ section: '코치 메모', label: shortLabel(addDays(record.date, 1)), before: '', after: record.memo });
 
   return { settings, params, rules, foodsPut, foodsDelete: [], days, undo, lines, skipped: [] };
+}
+
+/** foods와 이름이 같은(공백 무시) 미분석 항목을 모든 날짜에서 채운다 */
+export function fillUnanalyzed(records: RecordMap, foods: Food[]): { days: DayRecord[]; fills: UndoInfo['fills']; lines: ChangeLine[] } {
+  const days: DayRecord[] = [];
+  const fills: UndoInfo['fills'] = [];
+  const lines: ChangeLine[] = [];
+  if (!foods.length) return { days, fills, lines };
+  const byName = new Map(foods.map((f) => [normName(f.name), f]));
+  for (const d of Object.keys(records).sort()) {
+    const rec = records[d];
+    let changed: DayRecord | null = null;
+    rec.log.meals.forEach((m, mi) =>
+      m.items.forEach((it, ii) => {
+        const f = it.unanalyzed ? byName.get(normName(it.name)) : undefined;
+        if (!f) return;
+        changed ??= structuredClone(rec);
+        const after = { ...it, foodId: f.id, unanalyzed: false };
+        changed.log.meals[mi].items[ii] = after;
+        fills.push({ date: d, meal: mi, item: ii, before: it, after });
+        lines.push({ section: '미분석 채움', label: `${shortLabel(d)} ${m.slot}`, before: `${it.name} (미분석)`, after: `${f.name} ${it.qty}인분` });
+      }),
+    );
+    if (changed) days.push(changed);
+  }
+  return { days, fills, lines };
 }
 
 // ---------- 내일 계획 비교 ----------

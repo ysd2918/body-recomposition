@@ -5,6 +5,7 @@ import { Log } from './Log';
 import { Settings } from './Settings';
 import { useAppData } from './store';
 import { Today } from './Today';
+import { useAutoSync } from './sync';
 
 type Tab = 'today' | 'log' | 'consult' | 'settings';
 const TABS: { id: Tab; label: string }[] = [
@@ -26,6 +27,7 @@ function readTab(): Tab {
 
 export function App() {
   const data = useAppData();
+  useAutoSync();
   const [tab, setTab] = useState<Tab>(readTab);
   const [closing, setClosing] = useState(false);
 

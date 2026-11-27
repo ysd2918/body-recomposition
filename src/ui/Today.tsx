@@ -3,6 +3,7 @@ import { savePlanSnapshot, setMeta, updateDay } from '../db/db';
 import { addDays, shortLabel } from '../domain/date';
 import { coachMemo } from '../domain/judgment';
 import { buildPlan } from '../domain/plan';
+import { weekOverview } from '../domain/schedule';
 import { dDay, gatheringFor, measurementDue, phaseFor, programWeekNumber, SESSION_LABEL } from '../domain/schedule';
 import type { Checkin } from '../domain/types';
 import { Card, NumInput, PlanCard, Seg, VerdictChip } from './components';
@@ -28,6 +29,7 @@ export function Today({ data, goClose }: { data: AppData; goClose: () => void })
   const gathering = gatheringFor(today, cfg, records);
   const y = records[addDays(today, -1)];
   const memo = coachMemo(today, data.judgments);
+  const week = useMemo(() => weekOverview(today, cfg, records, today), [today, cfg, records]);
   const due = measurementDue(today, cfg, records);
   const closed = !!rec?.review;
   const late = now >= '22:00';
@@ -80,6 +82,22 @@ export function Today({ data, goClose }: { data: AppData; goClose: () => void })
       </Card>
 
       <GatheringBox data={data} gathering={gathering} />
+
+      <details className="card week">
+        <summary>이번 주 일정 (근력 {week.strength}회)</summary>
+        <ul>
+          {week.lines.map((l) => (
+            <li key={l.date} className={l.date === today ? 'strong' : l.date < today ? 'muted' : ''}>
+              {l.text}
+            </li>
+          ))}
+        </ul>
+        {week.dropped.map((d) => (
+          <p key={d} className="warn-line">
+            {d}
+          </p>
+        ))}
+      </details>
 
       <button className="primary wide" onClick={goClose}>
         {closed ? '마감 다시 보기' : '오늘 마감'}

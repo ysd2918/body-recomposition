@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { setMeta, updateDay } from '../db/db';
+import { localChanged, setMeta, updateDay } from '../db/db';
 import { addDays, nowSeoulISO, shortLabel } from '../domain/date';
 import { emptyRecord } from '../domain/history';
 import { closeDay, setTarget, type WeeklySuggestion } from '../domain/review';
@@ -35,6 +35,7 @@ export function Close({ data, onBack, goConsult }: { data: AppData; onBack: () =
         tomorrowDraft: res.tomorrow,
       };
     });
+    localChanged(true); // 마감은 바로 동기화
   };
   const close = async () => {
     await save();
