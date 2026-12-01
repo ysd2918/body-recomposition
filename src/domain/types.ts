@@ -459,7 +459,6 @@ export interface JudgmentFood {
   protein: number;
   carb: number;
   fat: number;
-  sodiumMg: number;
 }
 
 /** 검증을 통과한 항목만 담긴 판단 기록 */

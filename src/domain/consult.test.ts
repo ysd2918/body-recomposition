@@ -84,3 +84,17 @@ describe('자유 질문 메시지', () => {
     expect(unanalyzedFoods('2026-11-30', input(recs(fri, mon), '2026-11-30'))).toEqual([{ name: '돼지국밥', dates: ['2026-11-30'] }]);
   });
 });
+
+describe('계획 스냅샷 없는 날', () => {
+  it('최근 7일 요약에 그날 계획 유형을 계산해 넣는다 ("계획 없음" 대신)', () => {
+    const r = recs(rec('2026-11-27', { log: { ...rec('x').log, exercises: [doneEx('트랩바 데드리프트', 60, [8, 8, 8])] } }), rec('2026-11-30'));
+    const m = consultMessage('2026-11-30', input(r, '2026-11-30'), '');
+    expect(m).not.toContain('계획 없음');
+    expect(m).toMatch(/- 11\/27 \(금\) 근력 \(전신\)|- 11\/27 \(금\) 전신/);
+    expect(m).toContain('- 11/28 (토) 모임일');
+  });
+  it('식단 줄에 나트륨이 없다', () => {
+    const r = recs(rec('2026-11-30', { log: { ...rec('x').log, meals: [{ slot: '점심', time: '12:00', items: [{ foodId: 'chicken', name: '닭가슴살', qty: 1 }] }] } }));
+    expect(consultMessage('2026-11-30', input(r, '2026-11-30'), '')).not.toContain('나트륨');
+  });
+});

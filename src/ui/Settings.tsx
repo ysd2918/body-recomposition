@@ -340,8 +340,8 @@ function SyncCard() {
   );
 }
 
-const EMPTY_FOOD = { name: '', serving: '1인분', kcal: null, protein: null, carb: null, fat: null, sodiumMg: null } as const;
-type FoodDraft = { id?: string; name: string; serving: string; kcal: number | null; protein: number | null; carb: number | null; fat: number | null; sodiumMg: number | null };
+const EMPTY_FOOD = { name: '', serving: '1인분', kcal: null, protein: null, carb: null, fat: null } as const;
+type FoodDraft = { id?: string; name: string; serving: string; kcal: number | null; protein: number | null; carb: number | null; fat: number | null };
 
 function MyFoodsCard({ data }: { data: AppData }) {
   const [draft, setDraft] = useState<FoodDraft | null>(null);
@@ -356,7 +356,7 @@ function MyFoodsCard({ data }: { data: AppData }) {
     if (typeof v === 'string') return setErr(v);
     const same = data.customFoods.find((f) => f.name.replace(/\s+/g, '') === v.name.replace(/\s+/g, '') && f.id !== id);
     if (same && !confirm(`"${same.name}"이 이미 있어요. 덮어쓸까요?`)) return;
-    const food: Food = { id: id ?? same?.id ?? foodIdFor(v.name), ...v, category: '내 음식', custom: true };
+    const food: Food = { id: id ?? same?.id ?? foodIdFor(v.name), ...v, sodiumMg: 0, category: '내 음식', custom: true };
     const fill = fillUnanalyzed(data.records, [food]);
     await saveMyFood(food, fill.days);
     setErr(null);
@@ -397,7 +397,6 @@ function MyFoodsCard({ data }: { data: AppData }) {
               ['protein', '단백질', 'g'],
               ['carb', '탄수화물', 'g'],
               ['fat', '지방', 'g'],
-              ['sodiumMg', '나트륨', 'mg'],
             ] as const
           ).map(([k, label, unit]) => (
             <label key={k} className="row">
@@ -422,10 +421,10 @@ function MyFoodsCard({ data }: { data: AppData }) {
         {list.map((f) => (
           <li key={f.id} className="row">
             <span>
-              {f.name} <span className="muted small">{f.serving} · {f.kcal}kcal · 단 {f.protein}g · 탄 {f.carb}g · 지 {f.fat}g · 나 {f.sodiumMg}mg</span>
+              {f.name} <span className="muted small">{f.serving} · {f.kcal}kcal · 단 {f.protein}g · 탄 {f.carb}g · 지 {f.fat}g</span>
             </span>
             <span>
-              <button className="link" onClick={() => { setErr(null); setDraft({ id: f.id, name: f.name, serving: f.serving, kcal: f.kcal, protein: f.protein, carb: f.carb, fat: f.fat, sodiumMg: f.sodiumMg }); }}>
+              <button className="link" onClick={() => { setErr(null); setDraft({ id: f.id, name: f.name, serving: f.serving, kcal: f.kcal, protein: f.protein, carb: f.carb, fat: f.fat }); }}>
                 고치기
               </button>
               <button className="link danger" onClick={() => remove(f)}>

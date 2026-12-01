@@ -353,12 +353,14 @@ export function validateFood(x: unknown): JudgmentFood | string {
   if (bad.length) return `모르는 필드: ${bad.join(', ')}`;
   if (!isStr(x.name) || !x.name.trim()) return 'name이 없습니다';
   if (!isStr(x.serving) || !x.serving.trim()) return 'serving이 없습니다';
-  const limits: Record<string, number> = { kcal: 3000, protein: 200, carb: 400, fat: 200, sodiumMg: 10000 };
+  const limits: Record<string, number> = { kcal: 3000, protein: 200, carb: 400, fat: 200 };
   for (const [k, max] of Object.entries(limits)) {
     const v = x[k];
     if (!isNum(v) || v < 0 || v > max) return `${k}는 0~${max} 숫자여야 합니다`;
   }
-  return { name: x.name.trim(), serving: x.serving.trim(), kcal: x.kcal as number, protein: x.protein as number, carb: x.carb as number, fat: x.fat as number, sodiumMg: x.sodiumMg as number };
+  // 나트륨은 기록하지 않는다. 주면 받아만 두고 쓰지 않음
+  if (x.sodiumMg !== undefined && !(isNum(x.sodiumMg) && x.sodiumMg >= 0)) return 'sodiumMg는 0 이상 숫자여야 합니다 (생략 가능)';
+  return { name: x.name.trim(), serving: x.serving.trim(), kcal: x.kcal as number, protein: x.protein as number, carb: x.carb as number, fat: x.fat as number };
 }
 
 /**
@@ -518,7 +520,7 @@ export function computeChanges(record: JudgmentRecord, state: JudgmentState): Ch
   const foodsPut: Food[] = [];
   for (const f of record.foods) {
     const before = state.customFoods.find((x) => normName(x.name) === normName(f.name)) ?? null;
-    const after: Food = { id: before?.id ?? foodIdFor(f.name), ...f, category: '내 음식', custom: true };
+    const after: Food = { id: before?.id ?? foodIdFor(f.name), ...f, sodiumMg: 0, category: '내 음식', custom: true };
     if (before && sameJSON(before, after)) continue;
     foodsPut.push(after);
     undo.foods.push({ name: f.name, before, after });
@@ -526,7 +528,7 @@ export function computeChanges(record: JudgmentRecord, state: JudgmentState): Ch
       section: '음식',
       label: f.name,
       before: before ? `${before.kcal}kcal` : '없음',
-      after: `${f.serving} ${f.kcal}kcal · 단백질 ${f.protein}g · 탄 ${f.carb}g · 지 ${f.fat}g · 나트륨 ${f.sodiumMg}mg`,
+      after: `${f.serving} ${f.kcal}kcal · 단백질 ${f.protein}g · 탄 ${f.carb}g · 지 ${f.fat}g`,
     });
   }
 

@@ -79,11 +79,6 @@ export function evaluateDay(rec: DayRecord, plan: Plan, cfg: Config, foods: Food
     const p = plan.nutrition.proteinG;
     v['단백질'] = tot.protein >= p ? '달성' : tot.protein >= cfg.params.proteinLowG ? '부분' : '미달';
     comments.push(`단백질 ${tot.protein}g, 목표의 ${pct(tot.protein, p)}%`);
-    if (plan.nutrition.sodiumMg) {
-      const [slo, shi] = plan.nutrition.sodiumMg;
-      v['나트륨'] = tot.sodiumMg >= slo && tot.sodiumMg <= shi ? '달성' : '부분';
-      comments.push(`나트륨 ${tot.sodiumMg.toLocaleString()}mg (목표 ${slo.toLocaleString()}~${shi.toLocaleString()})`);
-    }
   }
   if (tot.unanalyzed.length) comments.push(`미분석 음식: ${tot.unanalyzed.join(', ')} (합계에서 빠짐)`);
 
@@ -124,7 +119,7 @@ function lastMeasurement(records: RecordMap, before: ISODate, field: 'weightKg' 
 }
 
 /** 수분 체중 표시 (SPEC §4.5) */
-export function waterWeightNote(date: ISODate, records: RecordMap, cfg: Config, foods: FoodIndex): string | null {
+export function waterWeightNote(date: ISODate, records: RecordMap, cfg: Config, _foods: FoodIndex): string | null {
   const w = records[date]?.checkin?.weightKg;
   if (typeof w !== 'number') return null;
   const prev = lastMeasurement(records, date, 'weightKg');
@@ -132,10 +127,9 @@ export function waterWeightNote(date: ISODate, records: RecordMap, cfg: Config, 
   for (const d of [addDays(date, -1), addDays(date, -2)]) {
     const r = records[d];
     if (!r) continue;
-    const drank = sojuGlasses(r.log.alcohol, cfg.settings) > 0;
-    const salty = mealTotals(r.log.meals, foods).sodiumMg >= cfg.params.saltySodiumMg;
-    if (drank || salty) {
-      return `체중 +${(w - prev.value).toFixed(1)}kg는 ${drank ? '음주' : '짠 음식'} 뒤 수분 체중일 가능성이 커요. 칼로리 목표는 그대로, 2~3일 안에 빠집니다`;
+    // 나트륨은 기록하지 않으므로 음주만 본다
+    if (sojuGlasses(r.log.alcohol, cfg.settings) > 0) {
+      return `체중 +${(w - prev.value).toFixed(1)}kg는 음주 뒤 수분 체중일 가능성이 커요. 칼로리 목표는 그대로, 2~3일 안에 빠집니다`;
     }
   }
   return null;

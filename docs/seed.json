@@ -427,8 +427,7 @@
     "weeklyFastLossKg": -0.6,
     "weeklyKcalAdjust": 150,
     "weeklyKcalCut": -150,
-    "waterWeightJumpKg": 0.5,
-    "saltySodiumMg": 4000
+    "waterWeightJumpKg": 0.5
   },
   "safetyBounds": {
     "kcalMin": 1700,

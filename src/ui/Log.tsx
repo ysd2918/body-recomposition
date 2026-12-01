@@ -68,7 +68,6 @@ function Totals({ data, rec, plan }: { data: AppData; rec: DayRecord; plan: Plan
         </span>
         <span>탄 {t.carb}g</span>
         <span>지 {t.fat}g</span>
-        <span>Na {t.sodiumMg.toLocaleString()}</span>
       </div>
       {hints.map((h) => (
         <div key={h} className="small">

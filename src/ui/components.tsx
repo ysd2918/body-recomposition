@@ -129,7 +129,7 @@ export function PlanCard({ plan, cfg, compact }: { plan: Plan; cfg: Config; comp
         ) : (
           <span>
             {fmtRange(n.kcal, 'kcal')} · 단백질 {n.proteinG}g · 탄 {fmtRange(n.carbG, 'g')} · 지 {fmtRange(n.fatG, 'g')}
-            {n.sodiumMg && ` · 나트륨 ${fmtRange(n.sodiumMg, 'mg')}`}
+            {n.sodiumMg && ` · 나트륨 권장 ${fmtRange(n.sodiumMg, 'mg')} (안내만)`}
           </span>
         )}
         <span className="muted"> · 걸음 {n.stepsTarget.toLocaleString()}</span>

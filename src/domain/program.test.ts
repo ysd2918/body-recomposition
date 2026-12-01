@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allSetsHitWithRir2, workingSets } from './history';
+import { consultMessage } from './consult';
 import { buildPlan } from './plan';
 import { baseDay, weekSchedule } from './schedule';
 import { input, rec, recs, seedCfg } from './testutil';
@@ -82,5 +83,27 @@ describe('작업 세트·증량 판단 (RIR 없이)', () => {
   it('중간에 멈춘 세션(작업 세트 1개)이 다음 세트 수 기준이 되지 않는다', () => {
     const p = buildPlan('2026-12-04', input(recs(doneA('2026-11-27')), '2026-12-04', c));
     expect(p.exercises.find((e) => e.name === '바벨 백스쿼트')?.sets).toBe(2);
+  });
+});
+
+describe('종목 교체 규칙은 그 종목이 있는 날에만', () => {
+  const withSwap = seedCfg((x) => {
+    x.rules = [...x.rules, { id: 'no-deadlift', source: 'judgment', stage: 'today', priority: 50, when: {}, then: { swap: { '트랩바 데드리프트': '레그프레스' }, note: '데드리프트 대신 레그프레스' }, enabled: true, reason: '햄스트링' }];
+  });
+  const r = recs(doneA('2026-12-04'));
+  it('근력 B(데드리프트 있음): 바뀌고 근거에 나온다', () => {
+    const p = buildPlan('2026-12-08', input(r, '2026-12-08', withSwap));
+    expect(p.exercises.map((e) => e.name)).toContain('레그프레스');
+    expect(p.reasons.some((x) => x.ruleId === 'no-deadlift')).toBe(true);
+  });
+  it('근력 A(데드리프트 없음)·러닝 날: 근거에 나오지 않는다', () => {
+    const a = buildPlan('2026-12-11', input(r, '2026-12-11', withSwap));
+    expect(a.type).toBe('lower');
+    expect(a.reasons.some((x) => x.ruleId === 'no-deadlift')).toBe(false);
+    const run = buildPlan('2026-12-09', input(r, '2026-12-09', withSwap));
+    expect(run.reasons.some((x) => x.ruleId === 'no-deadlift')).toBe(false);
+  });
+  it('상담 메시지에 세션 구성', () => {
+    expect(consultMessage('2026-12-08', input(r, '2026-12-08', withSwap), '')).toContain('- upper = 근력 B: 헬스장 트랩바 데드리프트');
   });
 });

@@ -53,7 +53,7 @@ function foodLine(r: DayRecord | undefined, foods: FoodIndex, cfg: Config): stri
     .join(', ');
   const t = mealTotals(r.log.meals, foods);
   const ak = alcoholKcal(r.log.alcohol, cfg.settings);
-  let s = `${meals} → 음식 ${n(t.kcal)}kcal${ak ? ` + 술 ${n(ak)}kcal = ${n(t.kcal + ak)}kcal` : ''}, 단백질 ${n(t.protein)}g, 탄 ${n(t.carb)}g, 지 ${n(t.fat)}g, 나트륨 ${n(t.sodiumMg)}mg`;
+  let s = `${meals} → 음식 ${n(t.kcal)}kcal${ak ? ` + 술 ${n(ak)}kcal = ${n(t.kcal + ak)}kcal` : ''}, 단백질 ${n(t.protein)}g, 탄 ${n(t.carb)}g, 지 ${n(t.fat)}g`;
   if (t.unanalyzed.length) s += ` / 미분석: ${[...new Set(t.unanalyzed)].join(', ')}`;
   return s;
 }
@@ -96,7 +96,7 @@ export function planLines(p: Plan): string[] {
   const nu = p.nutrition;
   if (nu.mode === 'gathering') out.push(`- 영양: 모임일 (모임 전 단백질 ${nu.proteinG}g 이상)`);
   else if (nu.mode === 'event') out.push('- 영양: 결혼식 당일, 목표 숫자 없음');
-  else out.push(`- 영양: ${rng(nu.kcal)}kcal, 단백질 ${nu.proteinG}g, 탄 ${rng(nu.carbG)}g, 지 ${rng(nu.fatG)}g${nu.sodiumMg ? `, 나트륨 ${rng(nu.sodiumMg)}mg` : ''}, 걸음 ${n(nu.stepsTarget)}`);
+  else out.push(`- 영양: ${rng(nu.kcal)}kcal, 단백질 ${nu.proteinG}g, 탄 ${rng(nu.carbG)}g, 지 ${rng(nu.fatG)}g${nu.sodiumMg ? `, 나트륨 권장 ${rng(nu.sodiumMg)}mg(안내만, 기록 안 함)` : ''}, 걸음 ${n(nu.stepsTarget)}`);
   out.push(`- 식사: ${p.meals.map((m) => `${m.time} ${m.slot}`).join(' · ')}`);
   if (p.notes.length) out.push(`- 메모: ${p.notes.join(' / ')}`);
   const reasons = p.reasons.filter((r) => r.ruleId !== 'phase').map((r) => r.text);
@@ -111,7 +111,8 @@ function recentDays(date: ISODate, input: PlanInput): string[] {
     const d = addDays(date, -i);
     if (d < cfg.program.startDate) continue;
     const r = records[d];
-    const type = r?.plan ? SESSION_LABEL[r.plan.type] : '계획 없음';
+    // 스냅샷이 없는 날(가져온 기록 등)은 그날 계획을 다시 계산
+    const type = SESSION_LABEL[(r?.plan ?? buildPlan(d, input)).type];
     if (!r) {
       out.push(`- ${shortLabel(d)} ${type} · 기록 없음`);
       continue;
@@ -148,6 +149,14 @@ function targetsAndRules(date: ISODate, cfg: Config): string[] {
   }
   if (inactive.length) out.push(`- 꺼졌거나 만료된 규칙: ${inactive.map((r) => r.id).join(', ')}`);
   return out;
+}
+
+/** 규칙의 session 값이 실제로 어떤 종목인지 (lower·upper는 이름과 달리 둘 다 전신) */
+export function sessionLines(cfg: Config): string[] {
+  return (['lower', 'upper', 'full'] as const).map((k) => {
+    const d = cfg.sessions[k];
+    return `- ${k} = ${SESSION_LABEL[k]}: 헬스장 ${d.gym.map((e) => e.name).join(', ')} / 홈트 ${d.home.map((e) => e.name).join(', ')}`;
+  });
 }
 
 function recentJudgments(date: ISODate, input: PlanInput): string[] {
@@ -202,6 +211,7 @@ export function consultMessage(date: ISODate, input: PlanInput, note: string, re
   lines.push('', `## 앱이 만든 내일 계획 초안 (${shortLabel(res.tomorrow.date)})`, ...planLines(res.tomorrow));
   lines.push('', '## 최근 7일 요약', ...recentDays(date, input));
   lines.push('', '## 현재 목표와 규칙', ...targetsAndRules(date, cfg));
+  lines.push('', '## 세션 구성 (규칙 session 값 → 종목)', ...sessionLines(cfg));
   lines.push('', '## 최근 판단 기록 요약', ...recentJudgments(date, input));
   lines.push('', '---', `위 내용을 검토해 판단을 설명하고, 마지막에 Body recomposition 판단 기록(JSON 코드블록 하나, "date": "${date}")을 출력해 주세요.`);
   return lines.join('\n');

@@ -4,6 +4,7 @@ import { nowSeoulISO } from '../domain/date';
 import { emptyRecord } from '../domain/history';
 import type { PlanInput } from '../domain/plan';
 import { closeDay } from '../domain/review';
+import { buildPlan } from '../domain/plan';
 import type { ChangeSet } from '../domain/judgment';
 import type { AppliedJudgment, Config, DayRecord, Food, Gathering, ISODate, Params, Rule, Settings } from '../domain/types';
 
@@ -220,6 +221,11 @@ export async function mergeRecords(data: BackupFile, input: PlanInput): Promise<
   const records = { ...input.records };
   for (const d of data.days) records[d.date] = { ...emptyRecord(d.date), ...structuredClone(d), updatedAt: now };
   const fresh: PlanInput = { ...input, records };
+  for (const d of data.days.map((x) => x.date).sort()) {
+    const r = records[d];
+    // 계획 스냅샷이 없으면 그날 계획을 계산해 둔다 (재배치·과식 판정·상담 요약에 쓰임)
+    if (!r.plan) r.plan = buildPlan(d, fresh);
+  }
   for (const d of data.days) {
     const r = records[d.date];
     if (!r.review) continue;

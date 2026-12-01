@@ -345,6 +345,24 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
   if (week.dropped.length) {
     for (const d of week.dropped) notes.push(`이번 주 ${d.from.map((f) => dayLabel(f)).join('·')}요일 근력은 자리가 없어 빠짐 → 이번 주 근력 ${week.strengthPlanned}회`);
   }
+  // 종목 교체만 하는 규칙은 그날 세션에 그 종목이 있을 때만 근거에 남긴다
+  if (isStrength(type)) {
+    const def = cfg.sessions[type as 'lower' | 'upper' | 'full'];
+    const names = new Set(def[equipment === 'home' ? 'home' : 'gym'].map((e) => e.name));
+    for (const m of matched) {
+      const keys = Object.keys(m.action).filter((k) => k !== 'note');
+      if (keys.length === 1 && keys[0] === 'swap' && !Object.keys(m.action.swap!).some((n) => names.has(n))) {
+        const i = reasons.findIndex((r) => r.ruleId === m.rule.id);
+        if (i >= 0) reasons.splice(i, 1);
+      }
+    }
+  } else {
+    // 근력이 아닌 날에는 교체 규칙 근거를 보여주지 않는다
+    for (const m of matched) if (m.action.swap) {
+      const i = reasons.findIndex((r) => r.ruleId === m.rule.id);
+      if (i >= 0 && Object.keys(m.action).every((k) => k === 'swap' || k === 'note')) reasons.splice(i, 1);
+    }
+  }
   for (const cl of clips) reasons.push({ ruleId: 'safety', text: `안전 범위: ${cl.text}` });
 
   return {
