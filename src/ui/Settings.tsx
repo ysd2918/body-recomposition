@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { deleteMyFood, exportAll, importAll, parseBackup, resetAll, saveMyFood, setMeta } from '../db/db';
+import { deleteMyFood, exportAll, importAll, mergeRecords, parseBackup, resetAll, saveMyFood, setMeta } from '../db/db';
 import { connect, disconnect, getGistId, syncNow } from '../db/gist';
 import { fillUnanalyzed, foodIdFor, validateFood } from '../domain/judgment';
 import type { Food } from '../domain/types';
@@ -49,6 +49,7 @@ export function Settings({ data }: { data: AppData }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
+  const modeRef = useRef<'merge' | 'replace'>('merge');
   const s = cfg.settings;
 
   const saveTarget = async (key: TargetKey, value: number | Range) => {
@@ -156,8 +157,11 @@ export function Settings({ data }: { data: AppData }) {
           >
             JSON 내보내기
           </button>
-          <button className="ghost" onClick={() => fileRef.current?.click()}>
-            가져오기
+          <button className="ghost" onClick={() => ((modeRef.current = 'merge'), fileRef.current?.click())}>
+            기록 합치기
+          </button>
+          <button className="ghost" onClick={() => ((modeRef.current = 'replace'), fileRef.current?.click())}>
+            전체 바꾸기
           </button>
           <input
             ref={fileRef}
@@ -170,6 +174,12 @@ export function Settings({ data }: { data: AppData }) {
               if (!f) return;
               const r = parseBackup(await f.text());
               if (!r.ok) return setMsg(`가져오기 실패: ${r.error}`);
+              if (modeRef.current === 'merge') {
+                const dates = r.data.days.map((d) => d.date).sort();
+                if (!confirm(`${dates[0]} ~ ${dates.at(-1)} ${dates.length}일 기록을 합칠까요? 같은 날짜는 파일 내용으로 바뀌고, 설정과 다른 날 기록은 그대로예요.`)) return;
+                await mergeRecords(r.data, data.input);
+                return setMsg(`합쳤어요 (${dates.length}일). 마감한 날은 평가도 다시 계산했어요`);
+              }
               if (!confirm(`${r.data.days.length}일치 기록으로 지금 데이터를 바꿀까요? 되돌릴 수 없어요.`)) return;
               await importAll(r.data);
               setMsg(`가져왔어요 (${r.data.days.length}일)`);

@@ -75,7 +75,7 @@ describe('오늘 제안 (체크인)', () => {
     r[MON].plan = p; // 앱은 오늘 계획을 스냅샷으로 저장한다
     const tue = buildPlan('2026-12-01', input(r, MON));
     expect(tue.type).toBe('lower');
-    expect(tue.movedFrom).toContain('월요일 하체');
+    expect(tue.movedFrom).toContain('월요일 근력 A');
     expect(tue.cardioMin).toBe(15);
   });
   it('휴식·걷기 날에는 세트 감소 규칙이 걸리지 않는다', () => {

@@ -4,9 +4,10 @@ import { updateDay } from '../db/db';
 import { isStrength } from '../domain/bounds';
 import { addDays, shortLabel } from '../domain/date';
 import { emptyRecord } from '../domain/history';
-import { mealTotals, remainingHint, sojuGlasses } from '../domain/nutrition';
+import { alcoholGrams, alcoholKcal, mealTotals, remainingHint, sojuGlasses, totalAlcoholGrams } from '../domain/nutrition';
 import { buildPlan } from '../domain/plan';
-import type { DayLog, DayRecord, ExerciseLog, MealLog, Plan } from '../domain/types';
+import { parseWorkoutText } from '../domain/workoutText';
+import type { AlcoholLog, DayLog, DayRecord, ExerciseLog, FoodItemLog, MealLog, Plan } from '../domain/types';
 import { Card, NumInput, Seg } from './components';
 import type { AppData } from './store';
 
@@ -50,7 +51,9 @@ export function Log({ data, goClose }: { data: AppData; goClose: () => void }) {
 }
 
 function Totals({ data, rec, plan }: { data: AppData; rec: DayRecord; plan: Plan }) {
-  const t = mealTotals(rec.log.meals, data.input.foods);
+  const food = mealTotals(rec.log.meals, data.input.foods);
+  const alc = alcoholKcal(rec.log.alcohol, data.cfg.settings);
+  const t = { ...food, kcal: food.kcal + alc };
   const hints = remainingHint(t, plan, rec.date === data.today ? data.now : '23:59');
   const n = plan.nutrition;
   return (
@@ -58,7 +61,7 @@ function Totals({ data, rec, plan }: { data: AppData; rec: DayRecord; plan: Plan
       <div className="tot-row">
         <span>
           <b>{t.kcal.toLocaleString()}</b>
-          {n.kcal ? `/${n.kcal[1].toLocaleString()}` : ''} kcal
+          {n.kcal ? `/${n.kcal[1].toLocaleString()}` : ''} kcal{alc ? ` (술 ${alc})` : ''}
         </span>
         <span>
           단 <b>{t.protein}</b>/{n.proteinG}g
@@ -100,6 +103,7 @@ function WorkoutLog({ rec, plan, save }: { rec: DayRecord; plan: Plan; save: Sav
 
   return (
     <>
+      <PasteWorkout save={save} hasLog={log.exercises.length > 0} />
       {shown.map((e, i) => (
         <Card
           key={e.name + i}
@@ -169,25 +173,76 @@ function WorkoutLog({ rec, plan, save }: { rec: DayRecord; plan: Plan; save: Sav
           <Seg value={log.tennis?.intensity ?? null} onChange={(v) => save((l) => void (l.tennis = { min: l.tennis?.min ?? 60, intensity: v }))} options={(['가벼움', '보통', '강함'] as const).map((v) => ({ v, label: v }))} />
         </div>
       </Card>
-      <Card title="유산소·걷기">
+      <Card title="HIIT·러닝·걷기">
         {log.cardio.map((c, i) => (
           <div className="row" key={i}>
-            <input value={c.kind} onChange={(e) => save((l) => void (l.cardio[i].kind = e.target.value))} aria-label="종류" />
+            <input value={c.kind} onChange={(e) => save((l) => void (l.cardio[i].kind = e.target.value))} aria-label="종류" style={{ width: 110 }} />
             <NumInput value={c.min} width={50} suffix="분" ariaLabel="시간" onChange={(v) => save((l) => void (l.cardio[i].min = v ?? 0))} />
+            {(c.kind === '러닝' || c.distanceKm != null) && <NumInput value={c.distanceKm ?? null} width={50} suffix="km" ariaLabel="거리" onChange={(v) => save((l) => void (l.cardio[i].distanceKm = v))} />}
             <button className="link" onClick={() => save((l) => void l.cardio.splice(i, 1))}>
               삭제
             </button>
           </div>
         ))}
         <div className="row gap">
-          {['경사 걷기', '사이클', '빠른 걷기', '걷기', '모빌리티'].map((k) => (
-            <button key={k} className="ghost small" onClick={() => save((l) => void l.cardio.push({ kind: k, min: k === '모빌리티' ? plan.mobilityMin || 20 : plan.cardioMin || plan.walkMin || 30 }))}>
+          {CARDIO_PRESETS.map(([k, min]) => (
+            <button key={k} className="ghost small" onClick={() => save((l) => void l.cardio.push({ kind: k, min: k === '모빌리티' ? plan.mobilityMin || min : k === 'HIIT' ? min : plan.cardioMin || plan.walkMin || min }))}>
               + {k}
             </button>
           ))}
         </div>
+        <p className="muted small">HIIT는 고강도 유산소 1회로 따로 세고 근력 횟수에는 넣지 않아요.</p>
       </Card>
     </>
+  );
+}
+
+const ALCOHOL_PRESETS: (Pick<AlcoholLog, 'kind'> & { label: string; ml: number; abv: number })[] = [
+  { label: '소주 1잔', kind: '소주', ml: 50, abv: 16.5 },
+  { label: '소주 1병', kind: '소주', ml: 360, abv: 16.5 },
+  { label: '맥주 500', kind: '맥주', ml: 500, abv: 5 },
+  { label: '레몬진 500', kind: '레몬진', ml: 500, abv: 9 },
+  { label: '하이볼', kind: '하이볼', ml: 350, abv: 7 },
+  { label: '와인 1잔', kind: '와인', ml: 150, abv: 13 },
+  { label: '막걸리 1병', kind: '막걸리', ml: 750, abv: 6 },
+];
+
+const CARDIO_PRESETS: [string, number][] = [
+  ['HIIT', 25],
+  ['러닝', 30],
+  ['걷기', 30],
+  ['언덕 걷기', 30],
+  ['자전거', 30],
+  ['모빌리티', 15],
+];
+
+const PASTE_EXAMPLE = ['1. 하체 | 바벨 백스쿼트', '1세트: 40kg × 10회', '2세트: 40kg × 10회'].join(String.fromCharCode(10));
+
+function PasteWorkout({ save, hasLog }: { save: Save; hasLog: boolean }) {
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const run = async () => {
+    const r = parseWorkoutText(text);
+    if (!r.exercises.length) return setMsg('읽은 종목이 없어요. "1. 부위 | 종목" 줄과 "1세트: 40kg × 10회" 줄 형식인지 확인하세요');
+    await save((l) => {
+      // 아직 아무것도 안 적은 계획 종목은 지우고, 같은 이름은 붙여넣은 기록으로 바꾼다
+      l.exercises = l.exercises.filter((e) => e.sets.some((s) => (s.reps ?? 0) > 0) && !r.exercises.some((x) => x.name === e.name));
+      l.exercises.push(...r.exercises.map(({ category: _c, ...e }) => e));
+    });
+    setText('');
+    setMsg(`${r.exercises.length}종목 ${r.exercises.reduce((n, e) => n + e.sets.length, 0)}세트를 넣었어요${r.unread.length ? ` · 못 읽은 줄: ${r.unread.join(' / ')}` : ''}`);
+  };
+  const [open, setOpen] = useState(!hasLog);
+  return (
+    <details className="card paste" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary>운동 기록 붙여넣기</summary>
+      <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={PASTE_EXAMPLE} aria-label="운동 기록 텍스트" />
+      <button className="primary wide" disabled={!text.trim()} onClick={run}>
+        읽어서 넣기
+      </button>
+      {msg && <p className="small">{msg}</p>}
+      <p className="muted small">여력(RIR)은 안 적어도 돼요. 워밍업 세트는 같이 붙여도 작업 세트(최고 무게의 80% 이상)만 평가해요.</p>
+    </details>
   );
 }
 
@@ -225,6 +280,7 @@ function FoodLog({ data, rec, plan, save }: { data: AppData; rec: DayRecord; pla
   const slots = [...plan.meals.map((m) => m.slot).filter((s) => s !== '물'), '기타'];
   const [slot, setSlot] = useState(slots[0]);
   const [q, setQ] = useState('');
+  const [direct, setDirect] = useState<string | null>(null);
   const results = useMemo(() => searchFoods(data.foods, q, 20), [data.foods, q]);
   const meal = rec.log.meals.find((m) => m.slot === slot);
   const defaultTime = plan.meals.find((m) => m.slot === slot)?.time;
@@ -257,11 +313,11 @@ function FoodLog({ data, rec, plan, save }: { data: AppData; rec: DayRecord; pla
         {meal?.items.length ? (
           <ul className="items">
             {meal.items.map((it, i) => {
-              const f = it.foodId ? data.input.foods.get(it.foodId) : data.foods.find((x) => x.name === it.name);
+              const f = it.macros ? { kcal: it.macros.kcal, protein: it.macros.protein } : it.foodId ? data.input.foods.get(it.foodId) : data.foods.find((x) => x.name === it.name);
               return (
                 <li key={i}>
                   <div>
-                    {it.name} {f ? <span className="muted small">{Math.round(f.kcal * it.qty)}kcal · 단 {Math.round(f.protein * it.qty)}g</span> : <span className="chip chip-part">미분석</span>}
+                    {it.name} {f ? <span className="muted small">{Math.round(f.kcal * it.qty)}kcal · 단 {Math.round(f.protein * it.qty)}g{it.macros ? ' · 직접 입력' : ''}</span> : <span className="chip chip-part">미분석</span>}
                   </div>
                   <div className="row">
                     <Seg value={it.qty} onChange={(v) => withMeal((m) => void (m.items[i].qty = v))} options={QTYS.map((v) => ({ v, label: `${v}` }))} />
@@ -296,6 +352,12 @@ function FoodLog({ data, rec, plan, save }: { data: AppData; rec: DayRecord; pla
               </li>
             ))}
             <li>
+              <button className="result" onClick={() => setDirect(q.trim())}>
+                <span>"{q.trim()}" 영양값 직접 입력</span>
+                <span className="muted small">kcal·단백질만 알아도 됨</span>
+              </button>
+            </li>
+            <li>
               <button
                 className="result"
                 onClick={async () => {
@@ -309,36 +371,86 @@ function FoodLog({ data, rec, plan, save }: { data: AppData; rec: DayRecord; pla
             </li>
           </ul>
         )}
+        {!q && direct === null && (
+          <button className="link" onClick={() => setDirect('')}>
+            + 영양값 직접 입력 (여러 음식을 한 줄로)
+          </button>
+        )}
+        {direct !== null && (
+          <DirectFood
+            initial={direct}
+            onCancel={() => setDirect(null)}
+            onSave={async (item) => {
+              await withMeal((m) => void m.items.push(item));
+              setDirect(null);
+              setQ('');
+            }}
+          />
+        )}
       </Card>
     </>
   );
 }
 
+function DirectFood({ initial, onSave, onCancel }: { initial: string; onSave: (item: FoodItemLog) => void; onCancel: () => void }) {
+  const [name, setName] = useState(initial);
+  const [m, setM] = useState<{ kcal: number | null; protein: number | null; carb: number | null; fat: number | null }>({ kcal: null, protein: null, carb: null, fat: null });
+  const ok = name.trim() && m.kcal !== null && m.kcal >= 0 && m.protein !== null && m.protein >= 0;
+  return (
+    <div className="food-form">
+      <input className="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 김치찌개, 밥 반공기, 계란말이" aria-label="먹은 음식" />
+      <div className="row gap">
+        <NumInput value={m.kcal} width={64} suffix="kcal" ariaLabel="칼로리" onChange={(v) => setM((x) => ({ ...x, kcal: v }))} />
+        <NumInput value={m.protein} width={48} suffix="단g" ariaLabel="단백질" onChange={(v) => setM((x) => ({ ...x, protein: v }))} />
+        <NumInput value={m.carb} width={48} suffix="탄g" ariaLabel="탄수화물" onChange={(v) => setM((x) => ({ ...x, carb: v }))} />
+        <NumInput value={m.fat} width={48} suffix="지g" ariaLabel="지방" onChange={(v) => setM((x) => ({ ...x, fat: v }))} />
+      </div>
+      <div className="row gap">
+        <button className="primary" disabled={!ok} onClick={() => onSave({ name: name.trim(), qty: 1, macros: { kcal: m.kcal ?? 0, protein: m.protein ?? 0, carb: m.carb ?? 0, fat: m.fat ?? 0 } })}>
+          추가
+        </button>
+        <button className="ghost" onClick={onCancel}>
+          취소
+        </button>
+      </div>
+      <p className="muted small">칼로리·단백질은 꼭, 탄수화물·지방은 알면 넣어요. 모르면 "이름만 저장" 후 상담에서 채워요.</p>
+    </div>
+  );
+}
+
 function LifeLog({ data, rec, plan, save }: { data: AppData; rec: DayRecord; plan: Plan; save: Save }) {
   const log = rec.log;
-  const kinds = Object.keys(data.cfg.settings.alcoholSojuEquiv);
   return (
     <>
       <Card title="걸음 수">
         <NumInput value={log.steps} width={100} suffix={`/ ${plan.nutrition.stepsTarget.toLocaleString()}보`} ariaLabel="걸음 수" onChange={(v) => save((l) => void (l.steps = v))} />
       </Card>
-      <Card title="음주" right={log.alcohol.length > 0 && <span className="small">소주 {sojuGlasses(log.alcohol, data.cfg.settings)}잔 환산</span>}>
+      <Card title="음주" right={log.alcohol.length > 0 && <span className="small">알코올 {totalAlcoholGrams(log.alcohol, data.cfg.settings)}g · {alcoholKcal(log.alcohol, data.cfg.settings)}kcal · 소주 {sojuGlasses(log.alcohol, data.cfg.settings)}잔</span>}>
         {log.alcohol.map((a, i) => (
           <div className="row" key={i}>
-            <select value={a.kind} onChange={(e) => save((l) => void (l.alcohol[i].kind = e.target.value))} aria-label="술 종류">
-              {kinds.map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-            <NumInput value={a.count} width={50} suffix="잔" ariaLabel="잔 수" onChange={(v) => save((l) => void (l.alcohol[i].count = v ?? 0))} />
+            <input value={a.kind} onChange={(e) => save((l) => void (l.alcohol[i].kind = e.target.value))} aria-label="술 이름" style={{ width: 90 }} />
+            {a.ml != null ? (
+              <>
+                <NumInput value={a.ml} width={56} suffix="ml" ariaLabel="마신 양" onChange={(v) => save((l) => void (l.alcohol[i].ml = v))} />
+                <NumInput value={a.abv ?? null} width={40} suffix="%" ariaLabel="도수" onChange={(v) => save((l) => void (l.alcohol[i].abv = v))} />
+              </>
+            ) : (
+              <NumInput value={a.count} width={50} suffix="잔" ariaLabel="잔 수" onChange={(v) => save((l) => void (l.alcohol[i].count = v ?? 0))} />
+            )}
+            <span className="muted small">{Math.round(alcoholGrams(a, data.cfg.settings))}g</span>
             <button className="link" onClick={() => save((l) => void l.alcohol.splice(i, 1))}>
               삭제
             </button>
           </div>
         ))}
-        <button className="ghost small" onClick={() => save((l) => void l.alcohol.push({ kind: '소주', count: 1 }))}>
-          + 술 추가
-        </button>
+        <div className="row gap">
+          {ALCOHOL_PRESETS.map((p) => (
+            <button key={p.label} className="ghost small" onClick={() => save((l) => void l.alcohol.push({ kind: p.kind, count: 1, ml: p.ml, abv: p.abv }))}>
+              + {p.label}
+            </button>
+          ))}
+        </div>
+        <p className="muted small">양(ml)과 도수를 고치면 순수 알코올(ml × 도수 × 0.789)과 kcal(× 7)이 다시 계산돼요. 술 kcal은 하루 칼로리에 더해요.</p>
         {plan.nutrition.mode === 'gathering' && (
           <div className="row">
             <span>2차 넘김</span>

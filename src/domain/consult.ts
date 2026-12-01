@@ -4,12 +4,12 @@ import { isStrength } from './bounds';
 import { addDays, dayLabel, shortLabel } from './date';
 import { changeSummary } from './judgment';
 import { emptyRecord } from './history';
-import { hasFoodLog, mealTotals, sojuGlasses, type FoodIndex } from './nutrition';
+import { alcoholKcal, hasFoodLog, mealTotals, sojuGlasses, totalAlcoholGrams, type FoodIndex } from './nutrition';
 import { buildPlan, type PlanInput } from './plan';
 import { closeDay, currentTarget } from './review';
 import { isActive } from './rules';
 import { dDay, phaseFor, programWeekNumber, SESSION_LABEL } from './schedule';
-import { TARGET_KEYS, type Config, type DayRecord, type ExerciseLog, type ISODate, type Plan, type Range } from './types';
+import { TARGET_KEYS, type Reflection, type Config, type DayRecord, type ExerciseLog, type ISODate, type Plan, type Range } from './types';
 
 const n = (x: number) => Math.round(x).toLocaleString('en-US');
 const rng = (r: Range | null) => (r ? `${n(r[0])}~${n(r[1])}` : '—');
@@ -41,18 +41,19 @@ function workoutLine(r: DayRecord | undefined): string {
   const ex = r.log.exercises.filter((e) => e.status !== 'pending' || e.sets.some((s) => (s.reps ?? 0) > 0));
   if (ex.length) parts.push(ex.map(exerciseText).join(' / '));
   if (r.log.tennis) parts.push(`테니스 ${r.log.tennis.min}분 (${r.log.tennis.intensity})`);
-  if (r.log.cardio.length) parts.push(r.log.cardio.map((c) => `${c.kind} ${c.min}분`).join(', '));
+  if (r.log.cardio.length) parts.push(r.log.cardio.map((c) => `${c.kind} ${c.min}분${c.distanceKm ? ` ${c.distanceKm}km` : ''}`).join(', '));
   return parts.length ? parts.join(' / ') : '기록 없음';
 }
 
-function foodLine(r: DayRecord | undefined, foods: FoodIndex): string {
+function foodLine(r: DayRecord | undefined, foods: FoodIndex, cfg: Config): string {
   if (!r || !hasFoodLog(r.log)) return '기록 없음';
   const meals = r.log.meals
     .filter((m) => m.items.length)
-    .map((m) => `${m.slot} ${m.time} (${m.items.map((i) => `${i.name}${i.qty !== 1 ? ` ${i.qty}` : ''}`).join(', ')})`)
+    .map((m) => `${m.slot} ${m.time} (${m.items.map((i) => `${i.name}${i.qty !== 1 ? ` ${i.qty}` : ''}${i.macros ? ` [직접 입력 ${i.macros.kcal}kcal·단 ${i.macros.protein}g]` : ''}`).join(', ')})`)
     .join(', ');
   const t = mealTotals(r.log.meals, foods);
-  let s = `${meals} → ${n(t.kcal)}kcal, 단백질 ${n(t.protein)}g, 탄 ${n(t.carb)}g, 지 ${n(t.fat)}g, 나트륨 ${n(t.sodiumMg)}mg`;
+  const ak = alcoholKcal(r.log.alcohol, cfg.settings);
+  let s = `${meals} → 음식 ${n(t.kcal)}kcal${ak ? ` + 술 ${n(ak)}kcal = ${n(t.kcal + ak)}kcal` : ''}, 단백질 ${n(t.protein)}g, 탄 ${n(t.carb)}g, 지 ${n(t.fat)}g, 나트륨 ${n(t.sodiumMg)}mg`;
   if (t.unanalyzed.length) s += ` / 미분석: ${[...new Set(t.unanalyzed)].join(', ')}`;
   return s;
 }
@@ -61,7 +62,9 @@ function lifeLine(r: DayRecord | undefined, cfg: Config): string {
   if (!r) return '기록 없음';
   const steps = r.log.steps !== null ? `걸음 ${n(r.log.steps)}` : '걸음 기록 없음';
   const glasses = sojuGlasses(r.log.alcohol, cfg.settings);
-  const alc = r.log.alcohol.length ? `음주 ${r.log.alcohol.map((a) => `${a.kind} ${a.count}잔`).join(', ')} (소주 ${glasses}잔 환산)` : '음주 없음';
+  const alc = r.log.alcohol.length
+    ? `음주 ${r.log.alcohol.map((a) => (a.ml ? `${a.kind} ${a.ml}ml ${a.abv}%` : `${a.kind} ${a.count}잔`)).join(', ')} → 순수 알코올 ${totalAlcoholGrams(r.log.alcohol, cfg.settings)}g, ${alcoholKcal(r.log.alcohol, cfg.settings)}kcal (소주 ${glasses}잔 환산)`
+    : '음주 없음';
   const second = r.log.skippedSecondRound === true ? ', 2차 넘김' : r.log.skippedSecondRound === false ? ', 2차 감' : '';
   const memo = r.log.memo.trim() ? `, 메모: ${r.log.memo.trim()}` : '';
   return `${steps}, ${alc}${second}${memo}`;
@@ -160,7 +163,7 @@ function recentJudgments(date: ISODate, input: PlanInput): string[] {
 }
 
 /** 하루 마감 상담 메시지 */
-export function consultMessage(date: ISODate, input: PlanInput, note: string): string {
+export function consultMessage(date: ISODate, input: PlanInput, note: string, refl?: Reflection | null): string {
   const { cfg, records, foods } = input;
   // 내일 초안은 이 날짜의 판단 기록을 빼고 앱 규칙만으로
   const base: PlanInput = { ...input, records: records[date] ? records : { ...records, [date]: emptyRecord(date) }, judgments: (input.judgments ?? []).filter((j) => j.record.date !== date) };
@@ -173,7 +176,7 @@ export function consultMessage(date: ISODate, input: PlanInput, note: string): s
   lines.push(`- 유형: ${`${SESSION_LABEL[todayPlan.type]}${equipText(todayPlan)}`} / 체크인: ${checkinText(r)}`);
   if (r?.gathering) lines.push(`- 모임: ${r.gathering.time} ${r.gathering.note}`);
   lines.push(`- 운동: ${workoutLine(r)}`);
-  lines.push(`- 식단: ${foodLine(r, foods)}`);
+  lines.push(`- 식단: ${foodLine(r, foods, cfg)}`);
   lines.push(`- 생활: ${lifeLine(r, cfg)}`);
   const m = measureText(r);
   if (m) lines.push(`- 측정: ${m}`);
@@ -185,6 +188,16 @@ export function consultMessage(date: ISODate, input: PlanInput, note: string): s
     for (const s of res.weekly.suggestions) lines.push(`  - 제안: ${s.note} (${s.key} ${JSON.stringify(s.from)} → ${JSON.stringify(s.to)})${s.error ? ` — 적용 불가: ${s.error}` : ''}`);
   }
 
+  const reflection = refl ?? records[date]?.review?.reflection ?? null;
+  if (reflection) {
+    const rl: string[] = [];
+    if (reflection.win.trim()) rl.push(`- 잘된 점: ${reflection.win.trim()}`);
+    if (reflection.hard.trim()) rl.push(`- 어려웠던 점: ${reflection.hard.trim()}`);
+    if (reflection.tomorrow.trim()) rl.push(`- 내일 일정·제약: ${reflection.tomorrow.trim()}`);
+    const sc = [reflection.hunger != null && `허기 ${reflection.hunger}`, reflection.stress != null && `스트레스 ${reflection.stress}`, reflection.motivation != null && `운동 의욕 ${reflection.motivation}`].filter(Boolean);
+    if (sc.length) rl.push(`- ${sc.join(', ')} (1~5)`);
+    if (rl.length) lines.push('', '## 오늘 돌아보기', ...rl);
+  }
   lines.push('', '## 내 상담 의견', note.trim() || '(없음)');
   lines.push('', `## 앱이 만든 내일 계획 초안 (${shortLabel(res.tomorrow.date)})`, ...planLines(res.tomorrow));
   lines.push('', '## 최근 7일 요약', ...recentDays(date, input));
@@ -203,7 +216,7 @@ export function questionMessage(date: ISODate, input: PlanInput, question: strin
   lines.push('', '## 오늘 기록 (지금까지)');
   lines.push(`- 체크인: ${checkinText(r)}`);
   lines.push(`- 운동: ${workoutLine(r)}`);
-  lines.push(`- 식단: ${foodLine(r, foods)}`);
+  lines.push(`- 식단: ${foodLine(r, foods, cfg)}`);
   lines.push(`- 생활: ${lifeLine(r, cfg)}`);
   const un = unanalyzedFoods(date, input);
   if (un.length) lines.push('', '## 미분석 음식 (최근 14일)', ...un.map((u) => `- ${u.name} (${u.dates.map((d) => d.slice(5)).join(', ')})`));

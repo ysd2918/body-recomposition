@@ -4,10 +4,12 @@ import { strengthDone } from './history';
 import type { Config, DayKey, ISODate, PeakDay, Phase, RecordMap, SessionType, TemplateDay } from './types';
 
 export const SESSION_LABEL: Record<SessionType, string> = {
-  lower: '하체 데이',
-  upper: '상체 데이',
-  full: '전신 데이',
+  lower: '근력 A',
+  upper: '근력 B',
+  full: '근력 (전신)',
   tennis: '테니스',
+  hiit: 'HIIT',
+  run: '러닝',
   cardio: '유산소',
   rest: '휴식',
   walk: '걷기',
@@ -39,11 +41,24 @@ export interface BaseDay {
   template: TemplateDay | null;
   peak: PeakDay | null;
   note?: string;
-  source: 'template' | 'peak' | 'week1' | 'none';
+  source: 'template' | 'peak' | 'week1' | 'none' | 'override';
 }
 
-export function baseDay(date: ISODate, cfg: Config): BaseDay {
+/** 그 유형이 들어 있는 주간 틀 칸 (바꾼 날의 시간·분 기본값용) */
+function templateOfType(type: SessionType, cfg: Config): TemplateDay {
+  return Object.values(cfg.program.weekTemplate).find((t) => t.type === type) ?? { type };
+}
+
+/**
+ * 그날의 기본 세션. records를 주면 사용자가 바꾼 날(override)을 반영한다.
+ */
+export function baseDay(date: ISODate, cfg: Config, records?: RecordMap): BaseDay {
   if (date < cfg.program.startDate || date > cfg.program.weddingDate) return { type: 'rest', template: null, peak: null, source: 'none' };
+  const ov = records?.[date]?.override;
+  if (ov) {
+    const peak = peakDay(date, cfg);
+    return { type: ov.type, template: templateOfType(ov.type, cfg), peak: peak && peak.type === ov.type ? peak : null, note: '직접 바꾼 날', source: 'override' };
+  }
   const peak = peakDay(date, cfg);
   if (peak) return { type: peak.type, template: null, peak, note: peak.note, source: 'peak' };
   const tpl = templateFor(date, cfg);
@@ -94,8 +109,15 @@ export function weekSchedule(date: ISODate, cfg: Config, records: RecordMap, tod
   const peakFixed = new Set<ISODate>();
   const displaced: { type: SessionType; from: ISODate[] }[] = [];
 
+  const fixed = new Set<ISODate>(); // 사용자가 바꾼 날은 다른 세션을 받지 않는다
+  let absorbed = 0; // 근력이 아니던 날을 근력으로 바꾼 수 (옮겨야 할 세션을 대신함)
   for (const d of dates) {
-    const b = baseDay(d, cfg);
+    const orig = baseDay(d, cfg);
+    const b = baseDay(d, cfg, records);
+    if (b.source === 'override') {
+      fixed.add(d);
+      if (isStrength(b.type) && !isStrength(orig.type)) absorbed++;
+    }
     const sd: ScheduledDay = { date: d, type: b.type, baseType: b.type };
     if (b.peak) peakFixed.add(d);
     if (gatheringFor(d, cfg, records)) sd.type = 'gathering';
@@ -105,6 +127,11 @@ export function weekSchedule(date: ISODate, cfg: Config, records: RecordMap, tod
       sd.deferred = true;
     }
     days[d] = sd;
+    if (b.source === 'override' && isStrength(orig.type) && !isStrength(b.type) && !orig.peak) {
+      // 근력 날을 다른 운동으로 바꿨으면 그 근력은 옮길 대상
+      displaced.push({ type: orig.type, from: [d] });
+      continue;
+    }
     if (!isStrength(b.type) || b.peak) continue;
     if (sd.type === 'gathering' || deferred || (d < today && !strengthDone(records[d]))) {
       displaced.push({ type: b.type, from: [d] });
@@ -112,7 +139,8 @@ export function weekSchedule(date: ISODate, cfg: Config, records: RecordMap, tod
     }
   }
 
-  const typeAt = (d: ISODate): SessionType => days[d]?.type ?? (gatheringFor(d, cfg, records) ? 'gathering' : baseDay(d, cfg).type);
+  displaced.splice(0, Math.min(absorbed, displaced.length));
+  const typeAt = (d: ISODate): SessionType => days[d]?.type ?? (gatheringFor(d, cfg, records) ? 'gathering' : baseDay(d, cfg, records).type);
   const strengthAt = (d: ISODate): boolean => {
     if (d < today || (d === today && strengthDone(records[d]))) return strengthDone(records[d]);
     return isStrength(typeAt(d));
@@ -120,7 +148,7 @@ export function weekSchedule(date: ISODate, cfg: Config, records: RecordMap, tod
 
   const assigned = new Set<ISODate>();
   const candidates = dates.filter((d) => {
-    if (d < today || peakFixed.has(d)) return false;
+    if (d < today || peakFixed.has(d) || fixed.has(d)) return false;
     if (d === today && (records[d]?.review || days[d].deferred)) return false;
     if (!RECEIVING.includes(days[d].type)) return false;
     if (isNoStrengthDate(d, cfg.bounds) || d > cfg.program.lastStrengthDate || d < cfg.program.startDate) return false;

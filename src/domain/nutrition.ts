@@ -28,6 +28,15 @@ export function mealTotals(meals: MealLog[], idx: FoodIndex, filter?: (m: MealLo
     if (filter && !filter(meal)) continue;
     for (const it of meal.items) {
       t.itemCount++;
+      if (it.macros) {
+        const q = it.qty || 1;
+        t.kcal += it.macros.kcal * q;
+        t.protein += it.macros.protein * q;
+        t.carb += it.macros.carb * q;
+        t.fat += it.macros.fat * q;
+        t.sodiumMg += (it.macros.sodiumMg ?? 0) * q;
+        continue;
+      }
       const f = findFood(idx, it.foodId, it.name);
       if (!f) {
         t.unanalyzed.push(it.name);
@@ -62,10 +71,35 @@ export function proteinBefore(meals: MealLog[], idx: FoodIndex, time: string): n
   }).protein;
 }
 
+/** 소주 1잔 (50ml, 16.5%)의 순수 알코올 g */
+export const SOJU_GLASS_G = 6.5;
+/** 알코올 1g ≈ 7kcal */
+export const ALCOHOL_KCAL_PER_G = 7;
+
+/** 순수 알코올(g) = ml × 도수 × 0.789. ml·도수가 없으면 종류별 소주잔 환산 × 잔 수 */
+export function alcoholGrams(a: AlcoholLog, settings: Settings): number {
+  if (a.ml && a.abv) return a.ml * (a.abv / 100) * 0.789;
+  return (settings.alcoholSojuEquiv[a.kind] ?? 1) * a.count * SOJU_GLASS_G;
+}
+
+export function totalAlcoholGrams(alcohol: AlcoholLog[], settings: Settings): number {
+  return Math.round(alcohol.reduce((s, a) => s + alcoholGrams(a, settings), 0) * 10) / 10;
+}
+
+export function alcoholKcal(alcohol: AlcoholLog[], settings: Settings): number {
+  return Math.round(totalAlcoholGrams(alcohol, settings) * ALCOHOL_KCAL_PER_G);
+}
+
 export function sojuGlasses(alcohol: AlcoholLog[], settings: Settings): number {
-  let sum = 0;
-  for (const a of alcohol) sum += (settings.alcoholSojuEquiv[a.kind] ?? 1) * a.count;
-  return Math.round(sum * 10) / 10;
+  const g = alcohol.reduce((s, a) => s + alcoholGrams(a, settings), 0);
+  return Math.round((g / SOJU_GLASS_G) * 10) / 10;
+}
+
+/** 하루 섭취 kcal = 음식 + 술 (술은 알코올 g × 7) */
+export function dayKcal(log: DayLog, idx: FoodIndex, settings: Settings): { food: number; alcohol: number; total: number } {
+  const food = mealTotals(log.meals, idx).kcal;
+  const alcohol = alcoholKcal(log.alcohol, settings);
+  return { food, alcohol, total: food + alcohol };
 }
 
 export interface Remaining {

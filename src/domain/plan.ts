@@ -1,7 +1,7 @@
 import { boundDelta, boundKcal, boundProtein, boundSets, breaksConsecutive, isNoStrengthDate, isStrength, type Clip } from './bounds';
 import { addDays, dayKey, dayLabel, isWeekend, minToTime, shortLabel, timeToMin } from './date';
 import { allSetsHitWithRir2, daysWithoutWorkout, exerciseHistory, maxKg, missedRepsStreak, strengthDone, workingSets } from './history';
-import { hasFoodLog, mealTotals, sojuGlasses, type FoodIndex } from './nutrition';
+import { dayKcal, hasFoodLog, mealTotals, sojuGlasses, type FoodIndex } from './nutrition';
 import { activeRules, evaluate, isExerciseOnly, type Matched, type RuleContext } from './rules';
 import { baseDay, gatheringFor, peakDay, phaseFor, SESSION_LABEL, weekSchedule } from './schedule';
 import type { AppliedJudgment, Config, Equipment, EquipmentChoice, ISODate, MealSlot, NutritionMode, Plan, PlanExercise, Range, Reason, RecordMap, SessionType } from './types';
@@ -25,7 +25,7 @@ export function overrideFor(date: ISODate, judgments: AppliedJudgment[] | undefi
 }
 
 function nutritionModeFor(type: SessionType): NutritionMode {
-  return isStrength(type) || type === 'tennis' ? 'training' : 'rest';
+  return isStrength(type) || type === 'tennis' || type === 'hiit' || type === 'run' ? 'training' : 'rest';
 }
 
 /** 규칙 없이 정한 그날 kcal 목표 (전날 과식 판정용) */
@@ -37,7 +37,7 @@ function baseKcalFor(date: ISODate, input: PlanInput): Range | null {
   const peak = peakDay(date, cfg);
   if (peak?.nutrition.kcal) return peak.nutrition.kcal;
   if (peak?.nutrition.mode === 'event') return null;
-  const mode = peak?.nutrition.mode ?? nutritionModeFor(baseDay(date, cfg).type);
+  const mode = peak?.nutrition.mode ?? nutritionModeFor(baseDay(date, cfg, input.records).type);
   return mode === 'training' ? cfg.settings.targets.kcalTraining : cfg.settings.targets.kcalRest;
 }
 
@@ -104,7 +104,7 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
   // 1·2. 일정
   const week = weekSchedule(date, cfg, records, input.today, date);
   const sd = week.days[date];
-  const base = baseDay(date, cfg);
+  const base = baseDay(date, cfg, records);
   const phase = phaseFor(date, cfg);
   const peak = base.peak;
   const gathering = gatheringFor(date, cfg, records);
@@ -113,6 +113,8 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
 
   if (base.source === 'none') {
     reasons.push({ ruleId: 'base-week', text: '프로그램 기간 밖' });
+  } else if (base.source === 'override') {
+    reasons.push({ ruleId: 'override', text: `직접 바꾼 날: ${SESSION_LABEL[base.type]}` });
   } else if (peak) {
     reasons.push({ ruleId: 'peak-week', text: `피크위크 날짜별 계획: ${SESSION_LABEL[peak.type]}` });
   } else {
@@ -132,10 +134,10 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
   const prevGathering = !!gatheringFor(prevDate, cfg, records);
   const prevKcal = baseKcalFor(prevDate, input);
   const prevTotals = prev && hasFoodLog(prev.log) ? mealTotals(prev.log.meals, foods) : null;
-  const prevBase = baseDay(prevDate, cfg);
+  const prevBase = baseDay(prevDate, cfg, records);
   const common: RuleContext = {
     prevAlcoholDrinks: prev ? sojuGlasses(prev.log.alcohol, cfg.settings) : undefined,
-    prevKcalDiff: prevTotals && prevKcal ? prevTotals.kcal - prevKcal[1] : undefined,
+    prevKcalDiff: prevTotals && prevKcal ? dayKcal(prev.log, foods, cfg.settings).total - prevKcal[1] : undefined, // 술 kcal 포함
     prevProteinG: prevTotals ? prevTotals.protein : undefined,
     prevMissedWorkout: prevDate >= cfg.program.startDate && prevDate < input.today ? isStrength(prevBase.type) && !strengthDone(prev) : undefined,
     daysWithoutWorkout: daysWithoutWorkout(records, date, cfg.program.startDate),
@@ -233,7 +235,7 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
   let workoutTime: string | null = null;
   if (type === 'tennis') workoutTime = sch.tennisTime;
   else if (isStrength(type)) workoutTime = peak?.workoutTime ?? (isWeekend(date) ? sch.weekendWorkoutTime : sch.workoutTime);
-  else if (type === 'cardio') workoutTime = isWeekend(date) ? sch.weekendWorkoutTime : sch.workoutTime;
+  else if (type === 'cardio' || type === 'hiit' || type === 'run') workoutTime = peak?.workoutTime ?? (isWeekend(date) ? sch.weekendWorkoutTime : sch.workoutTime);
 
   // 종목
   const exercises: PlanExercise[] = [];
@@ -246,7 +248,8 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
       const hist = exerciseHistory(records, name, date);
       const last = hist[0];
       const recentSets = hist.slice(0, 3).map((h) => workingSets(h.log).length);
-      const baseSets = recentSets.length ? Math.max(...recentSets) : phase.defaultSets;
+      // 최근 3회 중 가장 많이 한 작업 세트 수. 중간에 멈춘 세션(1세트 등)이 기준이 되지 않게 단계 기본값 −1을 바닥으로
+      const baseSets = recentSets.length ? Math.max(phase.defaultSets - 1, ...recentSets) : phase.defaultSets;
       const rir: Range = peak?.rir ?? phase.rir;
       const lastKg = last ? maxKg(last.log) : null;
       const exReasons: Reason[] = [];
@@ -301,7 +304,8 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
     mobilityMin = 20;
   } else if (sd.movedFrom && isStrength(type)) {
     cardioMin = sd.cardioAfterMin ?? 0;
-  } else if (type === 'cardio') cardioMin = peak?.minutes ?? tpl?.minutes ?? 30;
+  } else if (type === 'cardio' || type === 'run') cardioMin = peak?.minutes ?? tpl?.minutes ?? 30;
+  else if (type === 'hiit') cardioMin = tpl?.minutes ?? 25;
   else if (type === 'walk') {
     walkMin = peak?.minutes ?? tpl?.minutes ?? 30;
     mobilityMin = peak?.mobilityMin ?? tpl?.mobilityMin ?? 0;

@@ -77,7 +77,7 @@ describe('모임일 (11/28)', () => {
     expect(ws.days['2026-12-07'].type).toBe('gathering');
     // 토요일이 가장 이른 자리 (금 전신 + 토 하체 = 2일 연속, 허용)
     expect(ws.days['2026-12-05'].type).toBe('lower');
-    expect(ws.days['2026-12-05'].movedFrom).toContain('월요일 하체');
+    expect(ws.days['2026-12-05'].movedFrom).toContain('월요일 근력 A');
   });
 });
 
@@ -136,7 +136,7 @@ describe('재배치 제약', () => {
     );
     const ws = weekSchedule('2026-12-07', cfg(), r, '2026-12-07');
     expect(ws.days['2026-12-08'].type).toBe('full');
-    expect(ws.days['2026-12-08'].movedFrom).toContain('금요일 전신 데이 + 월요일 하체 데이');
+    expect(ws.days['2026-12-08'].movedFrom).toContain('금요일 근력 (전신) + 월요일 근력 A');
     expect(ws.dropped).toHaveLength(0);
   });
   it('마지막 근력일(1/6) 이후·근력 금지일에는 옮기지 않는다', () => {
@@ -186,7 +186,7 @@ describe('모임일 미리 등록 (설정 gatherings)', () => {
   });
   it('등록 영향 문장', () => {
     const c = withG('2026-12-07');
-    expect(gatheringImpact('2026-12-07', c, recs(fri), '2026-12-05')).toContain('12/5 (토) 하체 데이 ← 월요일 하체 데이');
+    expect(gatheringImpact('2026-12-07', c, recs(fri), '2026-12-05')).toContain('12/5 (토) 근력 A ← 월요일 근력 A');
   });
   it('주간 일정 보기에 모임 시각과 옮긴 세션', () => {
     const c = withG('2026-12-07');

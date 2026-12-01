@@ -3,7 +3,10 @@ import { localChanged, setMeta, updateDay } from '../db/db';
 import { addDays, nowSeoulISO, shortLabel } from '../domain/date';
 import { emptyRecord } from '../domain/history';
 import { closeDay, setTarget, type WeeklySuggestion } from '../domain/review';
-import { Card, fmtRange, PlanCard, VerdictChip } from './components';
+import { Card, fmtRange, PlanCard, Seg, VerdictChip } from './components';
+import type { Reflection } from '../domain/types';
+
+const EMPTY_REFLECTION: Reflection = { win: '', hard: '', tomorrow: '', hunger: null, stress: null, motivation: null };
 import { copyText, CopyBox } from './copy';
 import { consultMessage } from '../domain/consult';
 import type { AppData } from './store';
@@ -14,9 +17,11 @@ export function Close({ data, onBack, goConsult }: { data: AppData; onBack: () =
   const rec = data.records[date] ?? emptyRecord(date);
   const res = useMemo(() => closeDay(date, { ...data.input, records: { ...data.records, [date]: rec } }), [date, data.input, data.records, rec]);
   const [note, setNote] = useState(rec.review?.consultNote ?? '');
+  const [refl, setRefl] = useState<Reflection>(rec.review?.reflection ?? EMPTY_REFLECTION);
   const [applied, setApplied] = useState<string[]>([]);
   useEffect(() => {
     setNote(data.records[date]?.review?.consultNote ?? '');
+    setRefl(data.records[date]?.review?.reflection ?? EMPTY_REFLECTION);
     // 날짜를 바꿀 때만 다시 채운다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
@@ -32,6 +37,7 @@ export function Close({ data, onBack, goConsult }: { data: AppData; onBack: () =
         comments: res.evaluation.comments,
         cumulative: res.cumulative,
         consultNote: note,
+        reflection: refl,
         tomorrowDraft: res.tomorrow,
       };
     });
@@ -42,7 +48,7 @@ export function Close({ data, onBack, goConsult }: { data: AppData; onBack: () =
     onBack();
   };
   const askClaude = async () => {
-    const text = consultMessage(date, { ...data.input, records: { ...data.records, [date]: rec } }, note);
+    const text = consultMessage(date, { ...data.input, records: { ...data.records, [date]: rec } }, note, refl);
     const copied = await copyText(text); // 클릭 직후에 복사해야 iOS에서도 된다
     setConsult({ text, copied });
     await save();
@@ -129,8 +135,29 @@ export function Close({ data, onBack, goConsult }: { data: AppData; onBack: () =
         <PlanCard plan={res.tomorrow} cfg={cfg} compact />
       </Card>
 
-      <Card title="내 상담 의견">
-        <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="앱이 모르는 사정이나 질문 (예: 내일 야근이라 22시에나 운동 가능, 어깨가 불편함)" />
+      <Card title="오늘 돌아보기" right={<span className="muted small">아는 것만</span>}>
+        <label className="field">
+          잘된 점
+          <textarea rows={2} value={refl.win} onChange={(e) => setRefl({ ...refl, win: e.target.value })} placeholder="예: 계획한 운동을 끝냄" />
+        </label>
+        <label className="field">
+          어려웠던 점
+          <textarea rows={2} value={refl.hard} onChange={(e) => setRefl({ ...refl, hard: e.target.value })} placeholder="예: 오후에 허기가 심했음" />
+        </label>
+        <label className="field">
+          내일 일정·제약
+          <textarea rows={2} value={refl.tomorrow} onChange={(e) => setRefl({ ...refl, tomorrow: e.target.value })} placeholder="예: 저녁 약속, 오전에만 운동 가능" />
+        </label>
+        {(['hunger', 'stress', 'motivation'] as const).map((k) => (
+          <div className="row" key={k}>
+            <span>{{ hunger: '허기', stress: '스트레스', motivation: '운동 의욕' }[k]}</span>
+            <Seg label={k} value={refl[k]} onChange={(v) => setRefl({ ...refl, [k]: v })} options={[1, 2, 3, 4, 5].map((v) => ({ v, label: String(v) }))} />
+          </div>
+        ))}
+      </Card>
+
+      <Card title="코치에게 묻고 싶은 것">
+        <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="예: 내일 운동 강도를 올려도 될까?" />
       </Card>
 
       <button className="primary wide" onClick={close}>

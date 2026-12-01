@@ -61,8 +61,10 @@ export function NumInput({ value, onChange, step = 'any', placeholder, width, su
 }
 
 export function VerdictChip({ v }: { v: Verdict }) {
+  // 평가는 다음 행동을 정하는 입력값이라 벌점처럼 보이지 않게 부드러운 말로 보여준다
   const cls = v === '달성' ? 'ok' : v === '부분' ? 'part' : v === '미달' ? 'bad' : 'na';
-  return <span className={`chip chip-${cls}`}>{v}</span>;
+  const label = v === '달성' ? '충족' : v === '부분' ? '일부' : v === '미달' ? '못 함' : '해당 없음';
+  return <span className={`chip chip-${cls}`}>{label}</span>;
 }
 
 export const fmtRange = (r: Range | null, unit = '') => (r ? `${r[0].toLocaleString()}~${r[1].toLocaleString()}${unit}` : '—');

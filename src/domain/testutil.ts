@@ -1,5 +1,6 @@
 // 테스트 전용 도우미
 import { configFromSeed } from '../data/seed';
+import legacyFixture from './legacyFixture.json';
 import { emptyRecord } from './history';
 import { indexFoods } from './nutrition';
 import type { Checkin, Config, DayRecord, ExerciseLog, Food, ISODate, RecordMap } from './types';
@@ -11,7 +12,21 @@ export const testFoods: Food[] = [
   { id: 'ramen', name: '라면', serving: '1봉', kcal: 500, protein: 10, carb: 80, fat: 16, sodiumMg: 1800 },
 ];
 
+/**
+ * 테스트용 설정: 스케줄러·규칙 테스트는 주 3회 근력 틀(하체 월·상체 수·전신 금, 테니스 목)로 고정해
+ * seed의 주간 틀이 바뀌어도 같은 분기를 검사한다. 실제 seed는 seedCfg().
+ */
 export function cfg(mut?: (c: Config) => void): Config {
+  const c = configFromSeed();
+  const legacy = structuredClone(legacyFixture);
+  c.program = { ...c.program, weekTemplate: legacy.weekTemplate as Config['program']['weekTemplate'], peakWeek: legacy.peakWeek as Config['program']['peakWeek'] };
+  c.week1 = legacy.week1 as Config['week1'];
+  c.sessions = legacy.sessions as Config['sessions'];
+  mut?.(c);
+  return c;
+}
+
+export function seedCfg(mut?: (c: Config) => void): Config {
   const c = configFromSeed();
   mut?.(c);
   return c;

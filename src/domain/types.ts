@@ -3,8 +3,10 @@
 export type ISODate = string; // YYYY-MM-DD (Asia/Seoul)
 export type Range = [number, number];
 
-export type SessionType = 'lower' | 'upper' | 'full' | 'tennis' | 'cardio' | 'rest' | 'walk' | 'gathering';
-export const SESSION_TYPES: SessionType[] = ['lower', 'upper', 'full', 'tennis', 'cardio', 'rest', 'walk', 'gathering'];
+export type SessionType = 'lower' | 'upper' | 'full' | 'tennis' | 'hiit' | 'run' | 'cardio' | 'rest' | 'walk' | 'gathering';
+export const SESSION_TYPES: SessionType[] = ['lower', 'upper', 'full', 'tennis', 'hiit', 'run', 'cardio', 'rest', 'walk', 'gathering'];
+/** 유산소 계열 (기록의 cardio로 수행을 본다) */
+export const CARDIO_TYPES: SessionType[] = ['hiit', 'run', 'cardio'];
 export const STRENGTH_TYPES: SessionType[] = ['lower', 'upper', 'full'];
 export type Equipment = 'gym' | 'home';
 export type EquipmentChoice = Equipment | 'auto';
@@ -238,11 +240,21 @@ export interface ExerciseLog {
   status: ExerciseStatus;
 }
 
+export interface Macros {
+  kcal: number;
+  protein: number;
+  carb: number;
+  fat: number;
+  sodiumMg?: number | null;
+}
+
 export interface FoodItemLog {
   foodId?: string;
   name: string;
   qty: number;
   unanalyzed?: boolean;
+  /** 직접 입력한 영양값 (1인분 기준이 아니라 이 항목 전체) */
+  macros?: Macros;
 }
 
 export interface MealLog {
@@ -254,11 +266,21 @@ export interface MealLog {
 export interface AlcoholLog {
   kind: string;
   count: number;
+  /** 직접 입력: 마신 양(ml)과 도수(%). 있으면 count 대신 이 값으로 계산 */
+  ml?: number | null;
+  abv?: number | null;
+}
+
+export interface CardioLog {
+  kind: string; // HIIT, 러닝, 걷기, 언덕 걷기, 자전거, 기타
+  min: number;
+  distanceKm?: number | null;
+  note?: string;
 }
 
 export interface DayLog {
   exercises: ExerciseLog[];
-  cardio: { kind: string; min: number }[];
+  cardio: CardioLog[];
   tennis: { min: number; intensity: '가벼움' | '보통' | '강함' } | null;
   meals: MealLog[];
   steps: number | null;
@@ -269,8 +291,18 @@ export interface DayLog {
 
 export type Verdict = '달성' | '부분' | '미달' | '해당 없음';
 
+export interface Reflection {
+  win: string;
+  hard: string;
+  tomorrow: string; // 내일 일정·제약
+  hunger: number | null; // 1~5
+  stress: number | null;
+  motivation: number | null;
+}
+
 export interface Review {
   closedAt: string;
+  reflection?: Reflection;
   verdicts: Record<string, Verdict>;
   comments: string[];
   cumulative: string[];
@@ -283,6 +315,8 @@ export interface DayRecord {
   updatedAt: string;
   checkin: Checkin | null;
   gathering: { time: string; note: string } | null;
+  /** 사용자가 직접 바꾼 그날 세션 (예: 테니스를 월요일로). 주간 틀보다 우선 */
+  override?: { type: SessionType } | null;
   plan: Plan | null; // 마지막으로 확정된 계획 스냅샷
   log: DayLog;
   review: Review | null;

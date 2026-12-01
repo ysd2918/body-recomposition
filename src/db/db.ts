@@ -2,6 +2,8 @@ import Dexie, { type Table } from 'dexie';
 import { configFromSeed, seed } from '../data/seed';
 import { nowSeoulISO } from '../domain/date';
 import { emptyRecord } from '../domain/history';
+import type { PlanInput } from '../domain/plan';
+import { closeDay } from '../domain/review';
 import type { ChangeSet } from '../domain/judgment';
 import type { AppliedJudgment, Config, DayRecord, Food, Gathering, ISODate, Params, Rule, Settings } from '../domain/types';
 
@@ -207,6 +209,29 @@ export async function importAll(data: BackupFile): Promise<void> {
     await db.foods.bulkPut(data.foods);
     await db.judgments.bulkPut(data.judgments);
   });
+}
+
+/**
+ * 기록 합치기: 파일의 날짜 기록·음식·판단 기록을 더한다 (같은 날짜·id는 파일 것으로). 설정은 건드리지 않는다.
+ * 마감 기록이 있는 날은 이 앱 기준으로 평가·누적 점검·내일 계획을 다시 계산한다.
+ */
+export async function mergeRecords(data: BackupFile, input: PlanInput): Promise<void> {
+  const now = nowSeoulISO();
+  const records = { ...input.records };
+  for (const d of data.days) records[d.date] = { ...emptyRecord(d.date), ...structuredClone(d), updatedAt: now };
+  const fresh: PlanInput = { ...input, records };
+  for (const d of data.days) {
+    const r = records[d.date];
+    if (!r.review) continue;
+    const res = closeDay(d.date, fresh);
+    r.review = { ...r.review, verdicts: res.evaluation.verdicts, comments: res.evaluation.comments, cumulative: res.cumulative, tomorrowDraft: res.tomorrow };
+  }
+  await db.transaction('rw', ALL(), async () => {
+    await db.days.bulkPut(data.days.map((d) => records[d.date]));
+    if (data.foods.length) await db.foods.bulkPut(data.foods.map((f) => ({ ...f, updatedAt: now })));
+    if (data.judgments.length) await db.judgments.bulkPut(data.judgments);
+  });
+  localChanged(true);
 }
 
 export async function resetAll(): Promise<void> {

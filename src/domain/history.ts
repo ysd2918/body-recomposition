@@ -49,8 +49,15 @@ export function exerciseHistory(records: RecordMap, name: string, before: ISODat
   return out;
 }
 
+/**
+ * 작업 세트: 반복이 있고, 그 종목 최고 무게의 80% 이상인 세트.
+ * 워밍업(예: 빈 봉 15kg×15)을 같이 적어도 평가·세트 수에서 빠진다. 맨몸(무게 없음)은 모두 작업 세트.
+ */
 export function workingSets(e: ExerciseLog) {
-  return e.sets.filter((s) => (s.reps ?? 0) > 0);
+  const done = e.sets.filter((s) => (s.reps ?? 0) > 0);
+  const top = Math.max(0, ...done.map((s) => s.kg ?? 0));
+  if (!top) return done;
+  return done.filter((s) => (s.kg ?? 0) >= top * 0.8);
 }
 
 export function maxKg(e: ExerciseLog): number | null {
@@ -62,6 +69,8 @@ export function allSetsHitWithRir2(e: ExerciseLog, reps: string | undefined): bo
   const r = parseReps(reps ?? e.reps);
   const sets = workingSets(e);
   if (!r || sets.length === 0) return false;
+  // 여력(RIR)을 적지 않은 기록은 횟수로만 본다: 모든 작업 세트가 상한에 닿으면 증량
+  if (sets.every((s) => s.rir === null || s.rir === undefined)) return sets.every((s) => (s.reps ?? 0) >= r.max);
   return sets.every((s) => (s.reps ?? 0) >= r.max && (s.rir ?? -1) >= 2);
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mealTotals, indexFoods, proteinBefore, remainingHint, sojuGlasses } from './nutrition';
+import { alcoholKcal, indexFoods, mealTotals, proteinBefore, remainingHint, sojuGlasses, totalAlcoholGrams } from './nutrition';
 import { buildPlan } from './plan';
 import { closeDay, evaluateDay, waterWeightNote, weeklyCheck } from './review';
 import { cfg, checkin, doneEx, input, rec, recs, testFoods } from './testutil';
@@ -118,5 +118,42 @@ describe('주간 점검 (목요일)', () => {
   it('목요일이 아니면 마감에 주간 점검이 없다', () => {
     expect(closeDay('2026-12-02', input(recs(rec('2026-12-02')), '2026-12-02')).weekly).toBeNull();
     expect(closeDay('2026-12-03', input(recs(rec('2026-12-03')), '2026-12-03')).weekly).not.toBeNull();
+  });
+});
+
+describe('술 kcal·직접 입력 영양', () => {
+  it('ml·도수로 순수 알코올, 소주잔 환산, kcal(×7)', () => {
+    const s = cfg().settings;
+    const lemon = [{ kind: '레몬진', count: 1, ml: 500, abv: 9 }];
+    expect(totalAlcoholGrams(lemon, s)).toBe(35.5);
+    expect(alcoholKcal(lemon, s)).toBe(249);
+    expect(sojuGlasses(lemon, s)).toBe(5.5);
+  });
+  it('직접 입력한 영양값은 음식 목록 없이 합계에 들어간다', () => {
+    const t = mealTotals([{ slot: '점심', time: '12:00', items: [{ name: '국밥 한 그릇', qty: 1, macros: { kcal: 600, protein: 40, carb: 60, fat: 20 } }] }], foods);
+    expect(t).toMatchObject({ kcal: 600, protein: 40, unanalyzed: [] });
+  });
+  it('칼로리 평가는 음식 + 술', () => {
+    const r = rec('2026-12-01', {
+      log: { ...rec('x').log, meals: [{ slot: '점심', time: '12:00', items: [{ name: '식사', qty: 1, macros: { kcal: 1800, protein: 130, carb: 200, fat: 60 } }] }], alcohol: [{ kind: '레몬진', count: 1, ml: 500, abv: 9 }] },
+    });
+    const plan = buildPlan('2026-12-01', input(recs(r), '2026-12-01'));
+    const e = evaluateDay(r, plan, cfg(), foods);
+    expect(e.comments.join(' ')).toContain('2,049kcal (음식 1,800 + 술 249)');
+  });
+  it('식단 기록이 없으면 영양 판정을 하지 않는다', () => {
+    const r = rec('2026-12-01');
+    const plan = buildPlan('2026-12-01', input(recs(r), '2026-12-01'));
+    const e = evaluateDay(r, plan, cfg(), foods);
+    expect(e.verdicts['영양']).toBeUndefined();
+    expect(e.verdicts['칼로리']).toBeUndefined();
+  });
+});
+
+describe('계획에 없던 운동', () => {
+  it('모임일 오전 HIIT도 코멘트에 남는다', () => {
+    const r = rec('2026-11-28', { log: { ...rec('x').log, cardio: [{ kind: 'HIIT', min: 25 }] } });
+    const plan = buildPlan('2026-11-28', input(recs(r), '2026-11-28'));
+    expect(evaluateDay(r, plan, cfg(), foods).comments).toContain('운동: HIIT 25분');
   });
 });

@@ -41,34 +41,35 @@
       }
     ],
     "weekTemplate": {
-      "mon": {
-        "type": "lower"
-      },
-      "tue": {
-        "type": "cardio",
-        "minutes": 30,
-        "note": "경사 걷기, 사이클, 또는 빠른 걷기 — 대화 가능한 강도"
-      },
-      "wed": {
-        "type": "upper",
-        "extraCardioMin": 15
-      },
-      "thu": {
-        "type": "tennis"
-      },
       "fri": {
-        "type": "full"
+        "type": "lower"
       },
       "sat": {
         "type": "walk",
         "minutes": 40,
-        "note": "휴식 + 걷기"
+        "note": "휴식 + 걷기 (모임이 잦은 날)"
       },
       "sun": {
+        "type": "hiit",
+        "minutes": 25,
+        "note": "Growingannanas 전신 HIIT 약 25분. 고강도 유산소 1회 (근력 횟수와 별도)"
+      },
+      "mon": {
         "type": "walk",
-        "minutes": 40,
-        "mobilityMin": 20,
-        "note": "걷기 + 모빌리티"
+        "minutes": 30,
+        "mobilityMin": 15,
+        "note": "걷기 + 모빌리티 (집 앞 언덕 걷기 가능)"
+      },
+      "tue": {
+        "type": "upper"
+      },
+      "wed": {
+        "type": "run",
+        "minutes": 30,
+        "note": "이지 러닝 30분. 대화 가능한 강도 (5:30/km가 숨이 차면 더 천천히)"
+      },
+      "thu": {
+        "type": "tennis"
       }
     },
     "measurementDays": {
@@ -84,7 +85,7 @@
     "peakWeek": [
       {
         "date": "2027-01-01",
-        "type": "full",
+        "type": "lower",
         "workoutTime": "11:00",
         "rir": [
           2,
@@ -114,12 +115,8 @@
       },
       {
         "date": "2027-01-03",
-        "type": "upper",
+        "type": "run",
         "workoutTime": "11:00",
-        "rir": [
-          2,
-          2
-        ],
         "nutrition": {
           "mode": "training",
           "sodiumMg": [
@@ -127,29 +124,12 @@
             3500
           ]
         },
-        "note": "상체. 무게는 유지, 무리하지 않기"
+        "note": "이지 러닝 30분. HIIT는 쉬어 피로를 남기지 않음",
+        "minutes": 30
       },
       {
         "date": "2027-01-04",
-        "type": "lower",
-        "setsDelta": -1,
-        "rir": [
-          3,
-          3
-        ],
-        "nutrition": {
-          "mode": "training",
-          "sodiumMg": [
-            2500,
-            3500
-          ]
-        },
-        "note": "마지막 하체. 세트 1개 줄여 근육통 남기지 않기"
-      },
-      {
-        "date": "2027-01-05",
-        "type": "cardio",
-        "minutes": 30,
+        "type": "walk",
         "nutrition": {
           "mode": "rest",
           "sodiumMg": [
@@ -157,16 +137,13 @@
             3500
           ]
         },
-        "note": "가벼운 유산소 30분"
+        "note": "측정: 체중 + 복부 둘레. 근력은 쉬고 걷기 + 모빌리티",
+        "minutes": 30,
+        "mobilityMin": 15
       },
       {
-        "date": "2027-01-06",
+        "date": "2027-01-05",
         "type": "upper",
-        "setsDelta": -1,
-        "rir": [
-          3,
-          3
-        ],
         "nutrition": {
           "mode": "training",
           "sodiumMg": [
@@ -174,7 +151,25 @@
             3500
           ]
         },
-        "note": "마지막 근력운동. 가볍게 펌핑 느낌으로"
+        "note": "마지막 근력운동: 세트 −1, 여력 3",
+        "setsDelta": -1,
+        "rir": [
+          3,
+          3
+        ]
+      },
+      {
+        "date": "2027-01-06",
+        "type": "cardio",
+        "nutrition": {
+          "mode": "rest",
+          "sodiumMg": [
+            2500,
+            3500
+          ]
+        },
+        "note": "가벼운 유산소 30분",
+        "minutes": 30
       },
       {
         "date": "2027-01-07",
@@ -305,7 +300,8 @@
       "workoutTime": "20:00",
       "tennisDay": "thu",
       "tennisTime": "18:00",
-      "weekendWorkoutTime": "11:00"
+      "weekendWorkoutTime": "11:00",
+      "hiitTime": "11:00"
     },
     "mealTimes": {
       "training": [
@@ -460,29 +456,28 @@
   },
   "sessions": {
     "lower": {
-      "label": "하체 데이",
+      "label": "근력 A",
       "gym": [
         {
-          "name": "백스쿼트",
+          "name": "바벨 백스쿼트",
           "reps": "8-10"
         },
         {
           "name": "루마니안 데드리프트",
-          "reps": "10"
+          "reps": "8-10"
         },
         {
-          "name": "불가리안 스플릿 스쿼트",
-          "reps": "10",
+          "name": "벤치프레스",
+          "reps": "6-8"
+        },
+        {
+          "name": "원암 덤벨 로우",
+          "reps": "10-12",
           "perSide": true
         },
         {
-          "name": "힙쓰러스트",
-          "reps": "12"
-        },
-        {
-          "name": "팔로프 프레스",
-          "reps": "12",
-          "perSide": true
+          "name": "플랭크",
+          "reps": "40초"
         }
       ],
       "home": [
@@ -492,16 +487,15 @@
         },
         {
           "name": "바벨 루마니안 데드리프트",
-          "reps": "10"
+          "reps": "8-10"
         },
         {
-          "name": "불가리안 스플릿 스쿼트(벤치)",
-          "reps": "10",
-          "perSide": true
+          "name": "바벨 벤치프레스",
+          "reps": "6-8"
         },
         {
-          "name": "바벨 힙쓰러스트(벤치)",
-          "reps": "12"
+          "name": "펜들레이 로우",
+          "reps": "8-10"
         },
         {
           "name": "데드버그",
@@ -511,10 +505,14 @@
       ]
     },
     "upper": {
-      "label": "상체 데이",
+      "label": "근력 B",
       "gym": [
         {
-          "name": "벤치프레스",
+          "name": "트랩바 데드리프트",
+          "reps": "6-8"
+        },
+        {
+          "name": "인클라인 덤벨 프레스",
           "reps": "8-10"
         },
         {
@@ -522,44 +520,42 @@
           "reps": "8-10"
         },
         {
+          "name": "불가리안 스플릿 스쿼트",
+          "reps": "8-10",
+          "perSide": true
+        },
+        {
           "name": "덤벨 숄더프레스",
-          "reps": "10"
-        },
-        {
-          "name": "시티드 로우",
-          "reps": "10"
-        },
-        {
-          "name": "페이스풀",
-          "reps": "15"
+          "reps": "10-12"
         }
       ],
       "home": [
         {
-          "name": "바벨 벤치프레스",
+          "name": "바벨 데드리프트",
+          "reps": "6-8"
+        },
+        {
+          "name": "인클라인 바벨 프레스",
+          "reps": "8-10",
+          "note": "벤치 각도 조절이 안 되면 클로즈그립 벤치프레스"
+        },
+        {
+          "name": "인버티드 로우(랙에 바 걸고)",
           "reps": "8-10"
         },
         {
-          "name": "벤트오버 바벨 로우",
-          "reps": "10"
+          "name": "불가리안 스플릿 스쿼트(벤치)",
+          "reps": "8-10",
+          "perSide": true
         },
         {
           "name": "바벨 오버헤드프레스",
           "reps": "8-10"
-        },
-        {
-          "name": "인버티드 로우(랙에 바 걸고)",
-          "reps": "10"
-        },
-        {
-          "name": "엎드려 Y-T-W 레이즈(벤치)",
-          "reps": "8",
-          "note": "각 동작 8회"
         }
       ]
     },
     "full": {
-      "label": "전신 데이",
+      "label": "근력 (합친 전신)",
       "gym": [
         {
           "name": "트랩바 데드리프트",
@@ -614,7 +610,7 @@
     "common": {
       "warmup": "운동 전 5~10분 워밍업 + 첫 종목 가벼운 준비 세트 1~2개",
       "homeSafety": "혼자 벤치프레스·스쿼트할 때 스쿼트랙 안전바를 끝내 높이에 맞추세요",
-      "firstWeekLoad": "복귀 주: 평소 무게의 60% 정도, 여력 3~4회"
+      "firstWeekLoad": "복귀 주: 평소 무게의 60~70%, 여력 3~4회. 워밍업 세트는 따로 적어도 됨(작업 세트만 평가)"
     }
   },
   "rules": [
@@ -845,37 +841,36 @@
   "week1": [
     {
       "date": "2026-11-27",
-      "type": "full",
+      "type": "lower",
       "note": "복귀 첫날. 종목별 무게 기록 → 2주차 무게 기준"
     },
     {
       "date": "2026-11-28",
       "type": "gathering",
-      "note": "청첩장 모임 17:00. 오전에 걷기 30분 가능하면 좋음"
+      "note": "청첩장 모임 17:00"
     },
     {
       "date": "2026-11-29",
-      "type": "walk",
-      "note": "모임 다음 날: 평소 식단. 마감 때 내일 측정 예고"
+      "type": "hiit"
     },
     {
       "date": "2026-11-30",
-      "type": "lower",
+      "type": "walk",
       "note": "기준 측정: 체중 + 복부 둘레"
     },
     {
       "date": "2026-12-01",
-      "type": "cardio"
+      "type": "upper"
     },
     {
       "date": "2026-12-02",
-      "type": "upper",
-      "note": "다음 날 테니스라 하체 없음"
+      "type": "run",
+      "note": "다음 날 테니스라 이지 강도로"
     },
     {
       "date": "2026-12-03",
       "type": "tennis",
-      "note": "테니스 2~3시간 전 식사. 1주차 점검. 마감 때 내일(12/4 금) 체중 측정 예고"
+      "note": "1주차 점검. 마감 때 내일(12/4 금) 체중 측정 예고"
     }
   ]
 }

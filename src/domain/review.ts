@@ -1,11 +1,11 @@
 import { checkTargetValue, isStrength } from './bounds';
 import { addDays, shortLabel, weekDates } from './date';
 import { exerciseHistory, maxKg, strengthDone } from './history';
-import { hasFoodLog, mealTotals, proteinBefore, sojuGlasses, type FoodIndex } from './nutrition';
+import { dayKcal, hasFoodLog, mealTotals, proteinBefore, sojuGlasses, totalAlcoholGrams, type FoodIndex } from './nutrition';
 import { buildPlan, type PlanInput } from './plan';
 import { activeRules, evaluate, type RuleContext } from './rules';
-import { gatheringFor, measurementNotice, weekSchedule } from './schedule';
-import type { Config, DayRecord, ISODate, Plan, Range, RecordMap, Settings, TargetKey, Verdict } from './types';
+import { gatheringFor, measurementNotice, SESSION_LABEL, weekSchedule } from './schedule';
+import { CARDIO_TYPES, type Config, type DayRecord, type ISODate, type Plan, type Range, type RecordMap, type Settings, type TargetKey, type Verdict } from './types';
 
 export interface DayEvaluation {
   verdicts: Record<string, Verdict>;
@@ -34,16 +34,24 @@ export function evaluateDay(rec: DayRecord, plan: Plan, cfg: Config, foods: Food
   } else if (plan.type === 'tennis') {
     v['운동'] = log.tennis ? '달성' : '미달';
     comments.push(log.tennis ? `테니스 ${log.tennis.min}분 (${log.tennis.intensity})` : '테니스 기록 없음');
-  } else if (plan.type === 'cardio') {
-    const min = log.cardio.reduce((s, c) => s + c.min, 0);
+  } else if (CARDIO_TYPES.includes(plan.type)) {
+    // HIIT·러닝·유산소: 어떤 유산소든 시간으로 본다 (테니스도 포함)
+    const min = log.cardio.reduce((s, c) => s + c.min, 0) + (log.tennis?.min ?? 0);
     v['운동'] = min >= plan.cardioMin * 0.8 ? '달성' : min > 0 ? '부분' : '미달';
-    comments.push(`유산소 ${min}/${plan.cardioMin}분`);
+    comments.push(`${SESSION_LABEL[plan.type]} ${min}/${plan.cardioMin}분${log.cardio.length ? ` (${log.cardio.map((c) => `${c.kind} ${c.min}분${c.distanceKm ? ` ${c.distanceKm}km` : ''}`).join(', ')})` : ''}`);
   } else if (plan.type === 'walk') {
     const min = log.cardio.reduce((s, c) => s + c.min, 0);
     const ok = min >= plan.walkMin * 0.8 || (log.steps ?? 0) >= plan.nutrition.stepsTarget;
     v['운동'] = ok ? '달성' : min > 0 || (log.steps ?? 0) > 0 ? '부분' : '미달';
   } else {
     v['운동'] = '해당 없음';
+    // 모임일·휴식일에 한 운동도 기록에 남긴다
+    const did = [
+      ...log.exercises.filter((e) => e.sets.some((x) => (x.reps ?? 0) > 0)).map((e) => e.name),
+      ...log.cardio.map((c) => `${c.kind} ${c.min}분`),
+      ...(log.tennis ? [`테니스 ${log.tennis.min}분`] : []),
+    ];
+    if (did.length) comments.push(`운동: ${did.join(', ')}`);
   }
 
   // 영양
@@ -61,13 +69,13 @@ export function evaluateDay(rec: DayRecord, plan: Plan, cfg: Config, foods: Food
     v['2차 넘김'] = log.skippedSecondRound === true ? '달성' : log.skippedSecondRound === false ? '미달' : '해당 없음';
     comments.push('모임일은 식단 초과를 실패로 보지 않아요. 내일은 굶지 말고 평소 식단 + 걷기');
   } else if (!hasFoodLog(log)) {
-    v['영양'] = '미달';
-    comments.push('식단 기록이 없어 영양 평가를 건너뜀');
+    comments.push('식단 기록이 없어 영양 평가는 건너뜀');
   } else if (plan.nutrition.kcal) {
     const [lo, hi] = plan.nutrition.kcal;
-    const k = tot.kcal;
+    const dk = dayKcal(log, foods, cfg.settings);
+    const k = dk.total;
     v['칼로리'] = k >= lo && k <= hi ? '달성' : k >= lo - 200 && k <= hi + 200 ? '부분' : '미달';
-    comments.push(`${k.toLocaleString()}kcal (목표 ${lo.toLocaleString()}~${hi.toLocaleString()})${k > hi ? `, ${k - hi}kcal 초과` : k < lo ? `, ${lo - k}kcal 부족` : ''}`);
+    comments.push(`${k.toLocaleString()}kcal${dk.alcohol ? ` (음식 ${dk.food.toLocaleString()} + 술 ${dk.alcohol.toLocaleString()})` : ''} · 목표 ${lo.toLocaleString()}~${hi.toLocaleString()}${k > hi ? `, ${k - hi}kcal 초과` : k < lo ? `, ${lo - k}kcal 적음` : ''}`);
     const p = plan.nutrition.proteinG;
     v['단백질'] = tot.protein >= p ? '달성' : tot.protein >= cfg.params.proteinLowG ? '부분' : '미달';
     comments.push(`단백질 ${tot.protein}g, 목표의 ${pct(tot.protein, p)}%`);
@@ -84,7 +92,7 @@ export function evaluateDay(rec: DayRecord, plan: Plan, cfg: Config, foods: Food
     const glasses = sojuGlasses(log.alcohol, cfg.settings);
     const dry = rec.date >= cfg.program.alcoholFreeFrom;
     v['음주'] = glasses === 0 ? '달성' : !dry && glasses <= 2 ? '부분' : '미달';
-    if (glasses > 0) comments.push(`음주 소주 ${glasses}잔 환산${dry ? ' (금주 기간)' : ''}`);
+    if (glasses > 0) comments.push(`음주 순수 알코올 ${totalAlcoholGrams(log.alcohol, cfg.settings)}g (소주 ${glasses}잔 환산)${dry ? ' · 금주 기간' : ''}`);
   }
 
   // 수면
@@ -145,7 +153,7 @@ export function cumulativeNotes(date: ISODate, records: RecordMap, cfg: Config, 
     const t = mealTotals(r.log.meals, foods);
     if (i < 3) prot.push(t.protein);
     const k = r.plan?.nutrition.kcal;
-    if (k) kcalDiffs.push(t.kcal - (k[0] + k[1]) / 2);
+    if (k) kcalDiffs.push(dayKcal(r.log, foods, cfg.settings).total - (k[0] + k[1]) / 2);
   }
   if (prot.length >= 2) {
     const avg = Math.round(prot.reduce((a, b) => a + b, 0) / prot.length);

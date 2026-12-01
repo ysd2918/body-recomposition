@@ -5,7 +5,7 @@ import { coachMemo } from '../domain/judgment';
 import { buildPlan } from '../domain/plan';
 import { weekOverview } from '../domain/schedule';
 import { dDay, gatheringFor, measurementDue, phaseFor, programWeekNumber, SESSION_LABEL } from '../domain/schedule';
-import type { Checkin } from '../domain/types';
+import type { Checkin, SessionType } from '../domain/types';
 import { Card, NumInput, PlanCard, Seg, VerdictChip } from './components';
 import type { AppData } from './store';
 
@@ -77,7 +77,7 @@ export function Today({ data, goClose }: { data: AppData; goClose: () => void })
 
       <CheckinCard key={today} date={today} checkin={rec?.checkin ?? null} due={due} />
 
-      <Card title="오늘 제안" right={!rec?.checkin ? <span className="muted small">체크인 후 확정</span> : undefined}>
+      <Card title="오늘 제안" right={<PlanSwitch data={data} date={today} current={plan.type} />}>
         <PlanCard plan={plan} cfg={cfg} />
       </Card>
 
@@ -87,8 +87,9 @@ export function Today({ data, goClose }: { data: AppData; goClose: () => void })
         <summary>이번 주 일정 (근력 {week.strength}회)</summary>
         <ul>
           {week.lines.map((l) => (
-            <li key={l.date} className={l.date === today ? 'strong' : l.date < today ? 'muted' : ''}>
-              {l.text}
+            <li key={l.date} className={`week-row ${l.date === today ? 'strong' : l.date < today ? 'muted' : ''}`}>
+              <span>{l.text}</span>
+              {l.date >= today && l.type !== 'gathering' && <PlanSwitch data={data} date={l.date} current={l.type} />}
             </li>
           ))}
         </ul>
@@ -113,7 +114,8 @@ function CheckinCard({ date, checkin, due }: { date: string; checkin: Checkin | 
     if (checkin) setC(checkin);
   }, [checkin]);
   const set = (p: Partial<Checkin>) => setC((x) => ({ ...x, ...p }));
-  const complete = c.sleepH !== null && c.soreness !== null && c.fatigue !== null && c.gym !== null;
+  // 모두 선택 입력. 하나라도 있으면 저장 (없는 값은 규칙에서 빠진다)
+  const complete = c.sleepH !== null || c.soreness !== null || c.fatigue !== null || c.gym !== null || c.weightKg != null || c.waistCm != null;
 
   const save = async () => {
     await updateDay(date, (r) => {
@@ -143,7 +145,7 @@ function CheckinCard({ date, checkin, due }: { date: string; checkin: Checkin | 
     return (
       <Card title="아침 체크인" right={<button className="link" onClick={() => setOpen(true)}>고치기</button>}>
         <p className="small">
-          수면 {checkin.sleepH}h · 근육통 {checkin.soreness} · 피로 {checkin.fatigue} · {checkin.gym ? '헬스장' : '홈트'}
+          {[checkin.sleepH != null && `수면 ${checkin.sleepH}h`, checkin.soreness != null && `근육통 ${checkin.soreness}`, checkin.fatigue != null && `피로 ${checkin.fatigue}`, checkin.gym != null && (checkin.gym ? '헬스장' : '홈트')].filter(Boolean).join(' · ') || '입력한 값 없음'}
           {checkin.weightKg != null && ` · 체중 ${checkin.weightKg}kg`}
           {checkin.waistCm != null && ` · 복부 ${checkin.waistCm}cm`}
         </p>
@@ -152,7 +154,7 @@ function CheckinCard({ date, checkin, due }: { date: string; checkin: Checkin | 
   }
 
   return (
-    <Card title="아침 체크인 (30초)">
+    <Card title="아침 체크인" right={<span className="muted small">아는 것만</span>}>
       {due.fields.length > 0 && (
         <div className="measure">
           <p className="strong">{due.missedFrom ? `${shortLabel(due.missedFrom)} 측정을 놓쳤어요. 지금 재도 괜찮아요` : '오늘은 측정일'}</p>
@@ -244,5 +246,32 @@ function GatheringBox({ data, gathering }: { data: AppData; gathering: { time: s
       </div>
       <p className="muted small">오늘 운동은 빠지고, 그 주 근력 세션은 다른 날로 옮겨요.</p>
     </Card>
+  );
+}
+
+const SWITCH_TYPES: SessionType[] = ['lower', 'upper', 'tennis', 'hiit', 'run', 'cardio', 'walk', 'rest'];
+
+/** 그날 세션을 직접 바꾸기 (예: 테니스를 월요일로). 바꾼 근력은 같은 주 빈 날로 옮겨진다 */
+export function PlanSwitch({ data, date, current }: { data: AppData; date: string; current: SessionType }) {
+  const ov = data.records[date]?.override ?? null;
+  return (
+    <select
+      className="switch"
+      aria-label={`${shortLabel(date)} 세션 바꾸기`}
+      value={ov ? ov.type : ''}
+      onChange={(e) => {
+        const v = e.target.value as SessionType | '';
+        void updateDay(date, (r) => {
+          r.override = v ? { type: v } : null;
+        });
+      }}
+    >
+      <option value="">{ov ? '원래대로' : `바꾸기 (${SESSION_LABEL[current]})`}</option>
+      {SWITCH_TYPES.map((t) => (
+        <option key={t} value={t}>
+          {SESSION_LABEL[t]}
+        </option>
+      ))}
+    </select>
   );
 }
