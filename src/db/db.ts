@@ -44,12 +44,30 @@ export function localChanged(urgent = false): void {
 // 사용자가 바꿀 수 있는 설정 묶음. 나머지(program, sessions, bounds 등)는 seed가 기준.
 export type MetaKey = 'settings' | 'params' | 'rules' | 'gatherings';
 
+/**
+ * 저장된 규칙 목록에 앱이 새로 낸 기본 규칙을 합친다.
+ * - 저장본에 없는 기본 규칙은 추가
+ * - 판단 기록이 건드리지 않은 기본 규칙(createdBy 없음)은 새 내용으로 바꾸되 켜짐·꺼짐은 유지
+ * - 판단 기록이 추가·수정한 규칙은 그대로
+ */
+export function mergeRules(seedRules: Rule[], stored: Rule[]): Rule[] {
+  const byId = new Map(stored.map((r) => [r.id, r]));
+  const seedIds = new Set(seedRules.map((r) => r.id));
+  const out = seedRules.map((sr) => {
+    const s = byId.get(sr.id);
+    if (!s) return sr;
+    if (s.source === 'builtin' && !s.createdBy) return { ...sr, enabled: s.enabled };
+    return s;
+  });
+  return [...out, ...stored.filter((r) => !seedIds.has(r.id))];
+}
+
 export function configFromMeta(meta: MetaRow[]): Config {
   const c = configFromSeed();
   const m = new Map(meta.map((r) => [r.key, r.value]));
   if (m.has('settings')) c.settings = { ...c.settings, ...(m.get('settings') as Settings) };
   if (m.has('params')) c.params = { ...c.params, ...(m.get('params') as Params) };
-  if (m.has('rules')) c.rules = m.get('rules') as Rule[];
+  if (m.has('rules')) c.rules = mergeRules(c.rules, m.get('rules') as Rule[]);
   if (m.has('gatherings')) c.gatherings = m.get('gatherings') as Gathering[];
   return c;
 }
