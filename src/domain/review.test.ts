@@ -28,7 +28,7 @@ describe('영양 합계', () => {
     const p = buildPlan('2026-11-30', input(r, '2026-11-30'));
     const t = mealTotals([{ slot: '점심', time: '12:00', items: [{ foodId: 'chicken', name: '닭가슴살', qty: 2 }] }], foods);
     const hint = remainingHint(t, p, '18:00');
-    expect(hint[0]).toBe('단백질 80g 남음 → 21:30 운동 후에 닭가슴살 1팩 + 그릭요거트');
+    expect(hint[0]).toBe('단백질 80g 남음 (한 번에 30~40g씩 나눠서)');
   });
 });
 

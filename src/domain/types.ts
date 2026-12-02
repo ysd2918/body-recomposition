@@ -82,6 +82,9 @@ export interface Targets {
   stepsTarget: number;
   sleepTargetH: number;
   gatheringDayProteinBeforeG: number;
+  /** 탄수화물·지방은 칼로리 안에서 자유. 지방 최소량과 운동일 운동 전후 탄수화물 최소량만 둔다 */
+  fatMinG?: number;
+  carbAroundTrainingG?: number;
 }
 
 export interface Goals {

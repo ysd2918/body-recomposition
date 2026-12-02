@@ -70,7 +70,7 @@ export function VerdictChip({ v }: { v: Verdict }) {
 export const fmtRange = (r: Range | null, unit = '') => (r ? `${r[0].toLocaleString()}~${r[1].toLocaleString()}${unit}` : '—');
 const rirText = (r: Range) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}~${r[1]}`);
 
-export function PlanCard({ plan, cfg, compact }: { plan: Plan; cfg: Config; compact?: boolean }) {
+export function PlanCard({ plan, cfg, compact, intake }: { plan: Plan; cfg: Config; compact?: boolean; intake?: { kcal: number; protein: number } | null }) {
   const n = plan.nutrition;
   const strength = isStrength(plan.type);
   return (
@@ -123,19 +123,36 @@ export function PlanCard({ plan, cfg, compact }: { plan: Plan; cfg: Config; comp
 
       <div className="nut">
         {n.mode === 'gathering' ? (
-          <span>식단 목표 없음 · 낮 끼니로 단백질 {n.proteinG}g 이상</span>
+          <p>식단 목표 없음 · 모임 전까지 단백질 {n.proteinG}g 이상</p>
         ) : n.mode === 'event' ? (
-          <span>오늘은 목표 숫자 없음</span>
+          <p>오늘은 목표 숫자 없음</p>
         ) : (
-          <span>
-            {fmtRange(n.kcal, 'kcal')} · 단백질 {n.proteinG}g · 탄 {fmtRange(n.carbG, 'g')} · 지 {fmtRange(n.fatG, 'g')}
-            {n.sodiumMg && ` · 나트륨 권장 ${fmtRange(n.sodiumMg, 'mg')} (안내만)`}
-          </span>
+          <ul className="fill">
+            <li>
+              <b>단백질 {n.proteinG}g</b>
+              {intake && <span className="muted"> · {intake.protein >= n.proteinG ? '채움' : `${n.proteinG - intake.protein}g 남음`}</span>}
+            </li>
+            <li>
+              <b>칼로리 {fmtRange(n.kcal, '')}</b> (음식 + 술)
+              {intake && n.kcal && <span className="muted"> · 지금 {intake.kcal.toLocaleString()}{intake.kcal > n.kcal[1] ? `, ${(intake.kcal - n.kcal[1]).toLocaleString()} 넘음` : `, 상한까지 ${(n.kcal[1] - intake.kcal).toLocaleString()}`}</span>}
+            </li>
+            {n.mode === 'peakLoad' ? (
+              <li>
+                탄수화물 {fmtRange(n.carbG, 'g')} (로딩) · 지방 {fmtRange(n.fatG, 'g')}
+              </li>
+            ) : (
+              <li>
+                탄수화물·지방은 남은 칼로리 안에서 자유 · 지방 {cfg.settings.targets.fatMinG ?? 50}g 이상
+                {n.mode === 'training' && ` · 운동 전후 탄수화물 ${cfg.settings.targets.carbAroundTrainingG ?? 60}g 이상`}
+              </li>
+            )}
+            {n.sodiumMg && <li className="muted">나트륨 권장 {fmtRange(n.sodiumMg, 'mg')} (안내만, 기록 안 함)</li>}
+            <li className="muted">걸음 {n.stepsTarget.toLocaleString()}</li>
+          </ul>
         )}
-        <span className="muted"> · 걸음 {n.stepsTarget.toLocaleString()}</span>
       </div>
 
-      {!compact && (
+      {!compact && n.mode === 'event' && (
         <ul className="meals">
           {plan.meals.map((m) => (
             <li key={m.slot + m.time}>

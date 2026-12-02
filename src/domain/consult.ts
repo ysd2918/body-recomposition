@@ -96,8 +96,10 @@ export function planLines(p: Plan): string[] {
   const nu = p.nutrition;
   if (nu.mode === 'gathering') out.push(`- 영양: 모임일 (모임 전 단백질 ${nu.proteinG}g 이상)`);
   else if (nu.mode === 'event') out.push('- 영양: 결혼식 당일, 목표 숫자 없음');
-  else out.push(`- 영양: ${rng(nu.kcal)}kcal, 단백질 ${nu.proteinG}g, 탄 ${rng(nu.carbG)}g, 지 ${rng(nu.fatG)}g${nu.sodiumMg ? `, 나트륨 권장 ${rng(nu.sodiumMg)}mg(안내만, 기록 안 함)` : ''}, 걸음 ${n(nu.stepsTarget)}`);
-  out.push(`- 식사: ${p.meals.map((m) => `${m.time} ${m.slot}`).join(' · ')}`);
+  else {
+    const macro = nu.mode === 'peakLoad' ? `탄 ${rng(nu.carbG)}g(로딩), 지 ${rng(nu.fatG)}g` : `탄·지는 칼로리 안에서 자유(지방 50g 이상${nu.mode === 'training' ? ', 운동 전후 탄수화물 60g 이상' : ''})`;
+    out.push(`- 영양: ${rng(nu.kcal)}kcal(음식+술), 단백질 ${nu.proteinG}g, ${macro}${nu.sodiumMg ? `, 나트륨 권장 ${rng(nu.sodiumMg)}mg(안내만, 기록 안 함)` : ''}, 걸음 ${n(nu.stepsTarget)}`);
+  }
   if (p.notes.length) out.push(`- 메모: ${p.notes.join(' / ')}`);
   const reasons = p.reasons.filter((r) => r.ruleId !== 'phase').map((r) => r.text);
   if (reasons.length) out.push(`- 근거: ${reasons.join('; ')}`);

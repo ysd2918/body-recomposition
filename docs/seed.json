@@ -294,7 +294,9 @@
       ],
       "stepsTarget": 8000,
       "sleepTargetH": 7,
-      "gatheringDayProteinBeforeG": 70
+      "gatheringDayProteinBeforeG": 70,
+      "fatMinG": 50,
+      "carbAroundTrainingG": 60
     },
     "schedule": {
       "workoutTime": "20:00",
@@ -427,7 +429,9 @@
     "weeklyFastLossKg": -0.6,
     "weeklyKcalAdjust": 150,
     "weeklyKcalCut": -150,
-    "waterWeightJumpKg": 0.5
+    "waterWeightJumpKg": 0.5,
+    "undereatKcal": -500,
+    "undereatNextDayKcal": 100
   },
   "safetyBounds": {
     "kcalMin": 1700,
@@ -744,6 +748,42 @@
       "reason": "하루 과식은 주간 평균으로 흡수된다. 극단적 보상은 다음 과식을 부른다"
     },
     {
+      "id": "undereat-next-day",
+      "source": "builtin",
+      "stage": "tomorrow",
+      "priority": 21,
+      "when": {
+        "prevKcalDiff": {
+          "lte": "$undereatKcal"
+        },
+        "gathering": {
+          "eq": false
+        }
+      },
+      "then": {
+        "kcalDelta": "$undereatNextDayKcal",
+        "note": "어제 목표보다 많이 적게 먹음(음식+술): 오늘은 범위 아래로 내려가지 않게. 덜 먹는 날이 이어지면 회복과 근육 유지에 불리"
+      },
+      "enabled": true,
+      "reason": "에너지 섭취가 계속 모자라면 저항운동의 근육 유지·회복 효과가 줄어든다 (ISSN 2017). 벌충이 아니라 범위 안으로 돌아오기"
+    },
+    {
+      "id": "alcohol-recovery",
+      "source": "builtin",
+      "stage": "tomorrow",
+      "priority": 22,
+      "when": {
+        "prevAlcoholDrinks": {
+          "gte": "$alcoholHeavyDrinks"
+        }
+      },
+      "then": {
+        "note": "어제 음주: 물 2.5~3L, 칼로리를 줄이지 말고 단백질부터 채우기. 술 kcal은 어제 합계에 이미 들어감"
+      },
+      "enabled": true,
+      "reason": "음주는 근육 단백질 합성을 낮추고 탈수를 부른다 (Parr 2014). 다음 날 굶는 보상은 하지 않는다"
+    },
+    {
       "id": "protein-low",
       "source": "builtin",
       "stage": "tomorrow",
@@ -755,9 +795,10 @@
         }
       },
       "then": {
-        "note": "어제 단백질 부족: 첫 끼 단백질 +$proteinBoostG g (예: 닭가슴살 반 팩, 달걀 2개)"
+        "proteinDelta": "$proteinBoostG",
+        "note": "어제 단백질 부족: 오늘 단백질 목표 +$proteinBoostG g, 첫 끼부터 30g 이상"
       },
-      "reason": "하루 단백질 1.6g/kg까지는 근육 증가 효과가 커진다 (Morton 2018 메타분석)"
+      "reason": "하루 단백질이 모자라면 다음 날 조금 더 채워 주간 평균을 맞춘다 (Morton 2018: 1.6g/kg까지 근육 증가 효과)"
     },
     {
       "id": "after-gathering",

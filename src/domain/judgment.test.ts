@@ -228,7 +228,7 @@ describe('미리보기·적용·되돌리기', () => {
     expect(sections).toEqual(expect.arrayContaining(['목표', 'params', '규칙', '음식', '미분석 채움', '내일 계획']));
     expect(p.changes.days[0].log.meals[0].items[0]).toMatchObject({ foodId: 'my-돼지국밥', unanalyzed: false });
     expect(p.planAfter.nutrition.proteinG).toBe(140);
-    expect(p.planBefore.nutrition.proteinG).toBe(130);
+    expect(p.planBefore.nutrition.proteinG).toBe(145); // 전날 단백질 0g(미분석) → +15
     expect(currentTarget(p.changes.settings, 'proteinG')).toBe(135);
     expect(p.changes.rules.find((x) => x.id === 'shoulder-care')).toMatchObject({ source: 'judgment', createdBy: '2026-11-30', enabled: true });
   });

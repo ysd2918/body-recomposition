@@ -41,6 +41,28 @@ function baseKcalFor(date: ISODate, input: PlanInput): Range | null {
   return mode === 'training' ? cfg.settings.targets.kcalTraining : cfg.settings.targets.kcalRest;
 }
 
+/**
+ * 최근 3일 안에 잰 체중을 직전 측정(없으면 시작값)과 비교한 한 줄.
+ * 하루 체중은 물·음식·음주로 흔들리므로 목표는 바꾸지 않고 주간 점검(목요일)에서 조정한다.
+ */
+export function weightLine(date: ISODate, input: PlanInput): string | null {
+  const { records, cfg } = input;
+  const ms = Object.keys(records)
+    .filter((d) => d <= date && typeof records[d].checkin?.weightKg === 'number')
+    .sort();
+  const last = ms.at(-1);
+  if (!last || last < addDays(date, -3)) return null;
+  const w = records[last].checkin!.weightKg!;
+  const prevDate = ms.at(-2);
+  const prev = prevDate ? records[prevDate].checkin!.weightKg! : cfg.settings.profile.startWeightKg;
+  const diff = Math.round((w - prev) * 10) / 10;
+  const drank = [1, 2].some((i) => sojuGlasses(records[addDays(last, -i)]?.log.alcohol ?? [], cfg.settings) > 0);
+  const sign = diff > 0 ? '+' : '';
+  let s = `체중 ${w}kg (${shortLabel(last)}), ${prevDate ? '직전 측정' : '시작'}보다 ${sign}${diff}kg`;
+  if (diff >= cfg.params.waterWeightJumpKg && drank) s += ' — 음주 뒤라 수분일 가능성이 커요';
+  return `${s}. 하루 체중으로는 목표를 바꾸지 않고 목요일 주간 점검에서 조정해요`;
+}
+
 export function roundLoad(kg: number, pct: number, increment: number): number {
   const raw = kg * (1 + pct / 100);
   if (pct > 0) return Math.max(Math.ceil(raw / increment - 1e-9) * increment, kg + increment);
@@ -342,6 +364,8 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
   const meals = ot?.meals ?? (gathering ? gatheringMeals(gathering.time, cfg) : peak?.meals ?? mealsFor(type, workoutTime, mode, cfg));
 
   if (date >= cfg.program.alcoholFreeFrom && date <= cfg.program.weddingDate) notes.push('금주 기간');
+  const wl = weightLine(date, input);
+  if (wl) notes.push(wl);
   if (week.dropped.length) {
     for (const d of week.dropped) notes.push(`이번 주 ${d.from.map((f) => dayLabel(f)).join('·')}요일 근력은 자리가 없어 빠짐 → 이번 주 근력 ${week.strengthPlanned}회`);
   }

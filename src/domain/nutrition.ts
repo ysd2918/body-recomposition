@@ -133,12 +133,10 @@ export function nextMeal(meals: MealSlot[], nowTime: string): MealSlot | null {
 export function remainingHint(t: NutritionTotals, plan: Plan, nowTime: string): string[] {
   const out: string[] = [];
   if (plan.nutrition.mode === 'gathering' || plan.nutrition.mode === 'event') return out;
+  void nowTime; // 끼니별 메뉴 제안은 하지 않는다 (채울 영양소만)
   const r = remaining(t, plan);
-  const next = nextMeal(plan.meals, nowTime);
-  const where = next ? `${next.time} ${next.slot}에` : '남은 끼니에';
   if (r.protein > 0) {
-    const menu = r.protein >= 35 ? '닭가슴살 1팩 + 그릭요거트' : r.protein >= 20 ? '그릭요거트 + 프로틴 반 스쿱' : '달걀 2개 또는 우유 1잔';
-    out.push(`단백질 ${r.protein}g 남음 → ${where} ${menu}`);
+    out.push(`단백질 ${r.protein}g 남음${r.protein > 40 ? ' (한 번에 30~40g씩 나눠서)' : ''}`);
   } else {
     out.push('단백질 목표 달성');
   }

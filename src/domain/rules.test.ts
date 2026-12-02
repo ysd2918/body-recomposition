@@ -92,13 +92,13 @@ describe('오늘 제안 (체크인)', () => {
 });
 
 describe('내일 계획 (전날 결과)', () => {
-  it('과식 다음 날: −200kcal, 걸음 +3000, 단백질 유지', () => {
+  it('과식 다음 날: −200kcal, 걸음 +3000 (큰 식사의 단백질이 모자라 단백질은 +15)', () => {
     const sun = rec('2026-11-29', { log: { ...rec('x').log, meals: [{ slot: '저녁', time: '19:00', items: [{ foodId: 'big', name: '큰 식사', qty: 3 }] }] } });
     const p = buildPlan(MON, input(recs(FRI_DONE, sun), MON));
     expect(p.reasons.map((x) => x.ruleId)).toContain('overeat-next-day');
     expect(p.nutrition.kcal).toEqual([2000, 2100]);
     expect(p.nutrition.stepsTarget).toBe(11000);
-    expect(p.nutrition.proteinG).toBe(130);
+    expect(p.nutrition.proteinG).toBe(145);
   });
   it('모임일 과식은 과식 규칙에 걸리지 않고 모임 다음 날 규칙만', () => {
     const sat = rec('2026-11-28', { log: { ...rec('x').log, meals: [{ slot: '모임', time: '17:00', items: [{ foodId: 'big', name: '큰 식사', qty: 4 }] }] } });
@@ -108,12 +108,12 @@ describe('내일 계획 (전날 결과)', () => {
     expect(ids).toContain('after-gathering');
     expect(p.nutrition.stepsTarget).toBe(10000);
   });
-  it('단백질 부족 다음 날: 첫 끼 +15g 메뉴 (하루 목표는 그대로)', () => {
+  it('단백질 부족 다음 날: 오늘 단백질 목표 +15g', () => {
     const sun = rec('2026-11-29', { log: { ...rec('x').log, meals: [{ slot: '점심', time: '12:00', items: [{ foodId: 'chicken', name: '닭가슴살', qty: 2 }] }] } });
     const p = buildPlan(MON, input(recs(FRI_DONE, sun), MON));
     const r = p.reasons.find((x) => x.ruleId === 'protein-low');
     expect(r?.text).toContain('+15 g');
-    expect(p.nutrition.proteinG).toBe(130);
+    expect(p.nutrition.proteinG).toBe(145);
   });
   it('식단 기록이 없는 날은 영양 규칙을 건너뛴다', () => {
     const p = buildPlan(MON, input(recs(FRI_DONE, rec('2026-11-29')), MON));
@@ -242,5 +242,22 @@ describe('운동 시각별 끼니', () => {
     expect(p.type).toBe('full');
     expect(p.workoutTime).toBe('11:00');
     expect(p.meals[0].slot).toBe('운동 전');
+  });
+});
+
+describe('전날 섭취·음주에 따라 바뀌는 영양 제안', () => {
+  it('어제 많이 적게 먹으면(음식+술, 상한보다 500 이상 적음) 오늘 +100kcal', () => {
+    const sun = rec('2026-11-29', { log: { ...rec('x').log, meals: [{ slot: '점심', time: '12:00', items: [{ name: '식사', qty: 1, macros: { kcal: 1400, protein: 120, carb: 150, fat: 40 } }] }] } });
+    const p = buildPlan(MON, input(recs(FRI_DONE, sun), MON));
+    expect(p.reasons.map((x) => x.ruleId)).toContain('undereat-next-day');
+    expect(p.nutrition.kcal).toEqual([2300, 2400]);
+  });
+  it('술 kcal까지 더하면 적게 먹은 날이 아니다', () => {
+    const sun = rec('2026-11-29', {
+      log: { ...rec('x').log, meals: [{ slot: '점심', time: '12:00', items: [{ name: '식사', qty: 1, macros: { kcal: 1400, protein: 120, carb: 150, fat: 40 } }] }], alcohol: [{ kind: '소주', count: 1, ml: 360, abv: 16.5 }] },
+    });
+    const p = buildPlan(MON, input(recs(FRI_DONE, sun), MON));
+    expect(p.reasons.map((x) => x.ruleId)).not.toContain('undereat-next-day');
+    expect(p.reasons.map((x) => x.ruleId)).toContain('alcohol-recovery');
   });
 });

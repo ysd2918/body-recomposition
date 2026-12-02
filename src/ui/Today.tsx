@@ -3,6 +3,7 @@ import { savePlanSnapshot, setMeta, updateDay } from '../db/db';
 import { addDays, shortLabel } from '../domain/date';
 import { coachMemo } from '../domain/judgment';
 import { buildPlan } from '../domain/plan';
+import { alcoholKcal, mealTotals } from '../domain/nutrition';
 import { weekOverview } from '../domain/schedule';
 import { dDay, gatheringFor, measurementDue, phaseFor, programWeekNumber, SESSION_LABEL } from '../domain/schedule';
 import type { Checkin, SessionType } from '../domain/types';
@@ -78,7 +79,7 @@ export function Today({ data, goClose }: { data: AppData; goClose: () => void })
       <CheckinCard key={today} date={today} checkin={rec?.checkin ?? null} due={due} />
 
       <Card title="오늘 제안" right={<PlanSwitch data={data} date={today} current={plan.type} />}>
-        <PlanCard plan={plan} cfg={cfg} />
+        <PlanCard plan={plan} cfg={cfg} intake={rec && rec.log.meals.some((m) => m.items.length) ? { kcal: mealTotals(rec.log.meals, input.foods).kcal + alcoholKcal(rec.log.alcohol, cfg.settings), protein: mealTotals(rec.log.meals, input.foods).protein } : null} />
       </Card>
 
       <GatheringBox data={data} gathering={gathering} />

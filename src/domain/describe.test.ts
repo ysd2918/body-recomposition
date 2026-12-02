@@ -15,7 +15,7 @@ describe('규칙 설명', () => {
     expect(describeThen(rule('weekly-stall').then, c.params)).toBe('목표 kcalRest -150');
   });
   it('안내만 있는 규칙', () => {
-    expect(describeThen(rule('protein-low').then, c.params)).toBe('안내만');
+    expect(describeThen(rule('alcohol-recovery').then, c.params)).toBe('안내만');
   });
   it('상태', () => {
     expect(ruleStatus({ ...rule('protein-low'), until: '2026-12-01' }, '2026-12-02')).toBe('만료');
