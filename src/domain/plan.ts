@@ -198,6 +198,14 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
   for (const e of [...tm.errors, ...td.errors]) notes.push(`규칙 오류: ${e}`);
 
   // 세션 변경·미루기
+  // 사용자가 직접 바꾼 날은 세션을 바꾸는 규칙을 적용하지 않는다 (사용자 선택이 가장 우선)
+  if (base.source === 'override') {
+    const skipped = matched.filter((m) => m.action.session && m.action.session !== type);
+    if (skipped.length) {
+      matched = matched.filter((m) => !skipped.includes(m));
+      reasons.push({ ruleId: 'override', text: `직접 바꾼 날이라 세션을 바꾸는 규칙(${skipped.map((m) => m.rule.id).join(', ')})은 적용하지 않음` });
+    }
+  }
   let deferred = false;
   if (type !== 'gathering') {
     for (const m of matched) {
@@ -234,7 +242,7 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
 
   // 4. 판단 기록의 tomorrow 덮어쓰기
   if (ov && ot) {
-    if (ot.type && ot.type !== type) {
+    if (ot.type && ot.type !== type && base.source !== 'override') {
       type = ot.type;
       deferred = false;
     }

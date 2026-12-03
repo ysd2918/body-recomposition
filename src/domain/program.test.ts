@@ -107,3 +107,19 @@ describe('종목 교체 규칙은 그 종목이 있는 날에만', () => {
     expect(consultMessage('2026-12-08', input(r, '2026-12-08', withSwap), '')).toContain('- upper = 근력 B: 헬스장 트랩바 데드리프트');
   });
 });
+
+describe('직접 바꾼 날이 가장 우선', () => {
+  const thuRule = seedCfg((x) => {
+    x.rules = [...x.rules, { id: 'thu-to-a', source: 'judgment', stage: 'today', priority: 1, when: { dayOfWeek: { eq: 'thu' } }, then: { session: 'lower', note: '목요일은 근력 A' }, enabled: true, reason: 'r', createdBy: '2026-12-01' }];
+  });
+  it('세션을 바꾸는 규칙보다 사용자가 바꾼 휴식이 우선', () => {
+    const r = recs(doneA('2026-11-27'), rec('2026-12-03', { override: { type: 'rest' } }));
+    const p = buildPlan('2026-12-03', input(r, '2026-12-03', thuRule));
+    expect(p.type).toBe('rest');
+    expect(p.reasons.some((x) => x.text.includes('thu-to-a') && x.text.includes('적용하지 않음'))).toBe(true);
+  });
+  it('바꾸지 않은 날에는 규칙이 그대로 적용', () => {
+    const p = buildPlan('2026-12-03', input(recs(doneA('2026-11-27')), '2026-12-03', thuRule));
+    expect(p.type).toBe('lower');
+  });
+});
