@@ -431,7 +431,8 @@
     "weeklyKcalCut": -150,
     "waterWeightJumpKg": 0.5,
     "undereatKcal": -500,
-    "undereatNextDayKcal": 100
+    "undereatNextDayKcal": 100,
+    "rirStepLoadPct": -2.5
   },
   "safetyBounds": {
     "kcalMin": 1700,

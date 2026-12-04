@@ -297,6 +297,12 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
           exReasons.push({ ruleId: m.rule.id, text: m.action.note ?? m.rule.id, detail: `${m.rule.reason} (지난 ${last.date.slice(5)})` });
         }
       }
+      // 규칙으로 여력이 늘면(수면 부족·햄스트링 보호 등) 그만큼 무게도 낮춘다: 여력 1회당 rirStepLoadPct(%)
+      if (rirDelta > 0 && last) {
+        const step = params.rirStepLoadPct ?? -2.5;
+        pct += step * rirDelta;
+        exReasons.push({ ruleId: 'rir-load', text: `여력 +${rirDelta}회 → 무게 ${step * rirDelta}%`, detail: '남길 여력이 늘면 같은 무게로는 목표 횟수를 채우기 어렵다. 여력 1회 ≈ 무게 2.5%' });
+      }
       pct = boundDelta(pct + loadPct, cfg.bounds.loadPct, `${name} 무게 조정(%)`, clips);
       const targetKg = lastKg ? roundLoad(lastKg, pct, incrementFor(name, cfg)) : null;
       exercises.push({

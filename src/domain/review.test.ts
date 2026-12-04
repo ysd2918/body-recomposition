@@ -97,12 +97,40 @@ describe('수분 체중', () => {
 });
 
 describe('주간 점검 (목요일)', () => {
-  it('첫 주는 시작값과 비교, 정체면 쉬는 날 −150kcal 제안', () => {
-    const r = recs(rec('2026-11-30', { checkin: checkin({ weightKg: 69.8, waistCm: 88 }) }));
+  it('첫 주는 기준 주라 판단 보류', () => {
+    const r = recs(rec('2026-11-27', { checkin: checkin({ weightKg: 69.85 }) }), rec('2026-11-30', { checkin: checkin({ weightKg: 69.8, waistCm: 88 }) }));
     const w = weeklyCheck('2026-12-03', r, cfg());
-    expect(w.stats.prevWeightAvg).toBe(69.85);
+    expect(w.suggestions).toHaveLength(0);
+    expect(w.summary).toContain('첫 주는 기준');
+  });
+  it('정체면 쉬는 날 −150kcal 제안 (측정 2번 이상)', () => {
+    const r = recs(
+      rec('2026-11-30', { checkin: checkin({ weightKg: 69.8, waistCm: 88 }) }),
+      rec('2026-12-04', { checkin: checkin({ weightKg: 69.8 }) }),
+      rec('2026-12-07', { checkin: checkin({ weightKg: 69.8, waistCm: 88 }) }),
+    );
+    const w = weeklyCheck('2026-12-10', r, cfg());
     expect(w.suggestions).toHaveLength(1);
     expect(w.suggestions[0]).toMatchObject({ key: 'kcalRest', to: [1850, 1950], error: null });
+  });
+  it('이번 주 측정이 1번뿐이면 판단 보류', () => {
+    const r = recs(rec('2026-11-30', { checkin: checkin({ weightKg: 69.8 }) }), rec('2026-12-07', { checkin: checkin({ weightKg: 70.2, waistCm: 89 }) }));
+    const w = weeklyCheck('2026-12-10', r, cfg());
+    expect(w.suggestions).toHaveLength(0);
+    expect(w.summary).toContain('1번뿐');
+  });
+  it('과음 2일 안의 측정은 평균에서 뺀다', () => {
+    const r = recs(
+      rec('2026-11-30', { checkin: checkin({ weightKg: 69.8 }) }),
+      rec('2026-12-04', { checkin: checkin({ weightKg: 69.6 }) }),
+      rec('2026-12-05', { log: { ...rec('x').log, alcohol: [{ kind: '소주', count: 1, ml: 720, abv: 16.5 }] } }),
+      rec('2026-12-07', { checkin: checkin({ weightKg: 70.6 }) }),
+      rec('2026-12-08', { checkin: checkin({ weightKg: 69.5 }) }),
+    );
+    const w = weeklyCheck('2026-12-10', r, cfg());
+    expect(w.stats.excluded).toEqual(['2026-12-07']);
+    expect(w.stats.weightAvg).toBe(69.55);
+    expect(w.summary).toContain('음주 직후 측정 12-07은 뺌');
   });
   it('주간 감소 0.3kg + 둘레 감소면 유지', () => {
     const r = recs(

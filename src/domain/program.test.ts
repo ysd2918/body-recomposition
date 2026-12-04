@@ -123,3 +123,15 @@ describe('직접 바꾼 날이 가장 우선', () => {
     expect(p.type).toBe('lower');
   });
 });
+
+describe('여력이 늘면 무게도 낮춘다', () => {
+  it('수면 부족(여력 +1)이면 지난 무게에서 2.5% 내림', () => {
+    const fri = rec('2026-11-27', { log: { ...rec('x').log, exercises: [{ name: '벤치프레스', status: 'done', sets: [{ kg: 60, reps: 6, rir: null }, { kg: 60, reps: 6, rir: null }] }] } });
+    const base = buildPlan('2026-12-04', input(recs(fri), '2026-12-04', c));
+    const tired = buildPlan('2026-12-04', input(recs(fri, rec('2026-12-04', { checkin: { sleepH: 5, soreness: 2, fatigue: 2, gym: true } })), '2026-12-04', c));
+    const b = (p: typeof base) => p.exercises.find((e) => e.name === '벤치프레스')!;
+    expect(b(base).targetKg).toBe(60);
+    expect(b(tired).targetKg).toBe(57.5);
+    expect(b(tired).reasons?.some((r) => r.ruleId === 'rir-load')).toBe(true);
+  });
+});

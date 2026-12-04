@@ -191,10 +191,30 @@ export interface WeeklyStats {
   prevWaist: number | null;
   waistChangeCm: number | null;
   strengthTrendDown: boolean;
+  firstWeek: boolean;
+  /** 이번 주 평가에 쓴 체중 측정 수 (음주 직후 측정 제외) */
+  weightCount: number;
+  /** 2일 안에 과음이 있어 뺀 측정일 */
+  excluded: ISODate[];
 }
 
-function weekValues(dates: ISODate[], records: RecordMap, field: 'weightKg' | 'waistCm'): number[] {
-  return dates.map((d) => records[d]?.checkin?.[field]).filter((x): x is number => typeof x === 'number');
+/** 측정 전 2일 안에 과음(소주 alcoholHeavyDrinks잔 환산 이상)이 있으면 수분 영향이 커 주간 평균에서 뺀다 */
+function confounded(d: ISODate, records: RecordMap, cfg: Config): boolean {
+  return [1, 2].some((i) => sojuGlasses(records[addDays(d, -i)]?.log.alcohol ?? [], cfg.settings) >= cfg.params.alcoholHeavyDrinks);
+}
+
+function weekValues(dates: ISODate[], records: RecordMap, field: 'weightKg' | 'waistCm', cfg: Config, excluded: Set<ISODate>): number[] {
+  const out: number[] = [];
+  for (const d of dates) {
+    const v = records[d]?.checkin?.[field];
+    if (typeof v !== 'number') continue;
+    if (confounded(d, records, cfg)) {
+      excluded.add(d);
+      continue;
+    }
+    out.push(v);
+  }
+  return out;
 }
 
 const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : null);
@@ -204,10 +224,12 @@ export function weeklyStats(date: ISODate, records: RecordMap, cfg: Config): Wee
   const cur = weekDates(date, ws);
   const prev = weekDates(addDays(cur[0], -1), ws);
   const firstWeek = prev[6] < cfg.program.startDate;
-  const weightAvg = avg(weekValues(cur, records, 'weightKg'));
-  const prevWeightAvg = firstWeek ? cfg.settings.profile.startWeightKg : avg(weekValues(prev, records, 'weightKg'));
-  const waist = weekValues(cur, records, 'waistCm').at(-1) ?? null;
-  const prevWaist = firstWeek ? cfg.settings.profile.startWaistCm : weekValues(prev, records, 'waistCm').at(-1) ?? null;
+  const ex = new Set<ISODate>();
+  const curW = weekValues(cur, records, 'weightKg', cfg, ex);
+  const weightAvg = avg(curW);
+  const prevWeightAvg = firstWeek ? cfg.settings.profile.startWeightKg : avg(weekValues(prev, records, 'weightKg', cfg, ex));
+  const waist = weekValues(cur, records, 'waistCm', cfg, ex).at(-1) ?? null;
+  const prevWaist = firstWeek ? cfg.settings.profile.startWaistCm : weekValues(prev, records, 'waistCm', cfg, ex).at(-1) ?? null;
 
   // 근력 추세: 두 주 모두 한 종목의 최고 무게 비교
   let down = 0;
@@ -236,6 +258,9 @@ export function weeklyStats(date: ISODate, records: RecordMap, cfg: Config): Wee
     prevWaist,
     waistChangeCm: waist !== null && prevWaist !== null ? Math.round((waist - prevWaist) * 10) / 10 : null,
     strengthTrendDown: down > up,
+    firstWeek,
+    weightCount: curW.length,
+    excluded: [...ex].sort(),
   };
 }
 
@@ -252,6 +277,19 @@ export interface WeeklySuggestion {
 
 export function weeklyCheck(date: ISODate, records: RecordMap, cfg: Config): { stats: WeeklyStats; suggestions: WeeklySuggestion[]; summary: string } {
   const stats = weeklyStats(date, records, cfg);
+  const exNote = stats.excluded.length ? ` (음주 직후 측정 ${stats.excluded.map((d) => d.slice(5)).join(', ')}은 뺌)` : '';
+  // 판단할 만한 데이터가 없으면 목표를 바꾸지 않는다
+  const hold = stats.firstWeek
+    ? '첫 주는 기준을 잡는 주라 목표를 바꾸지 않아요'
+    : stats.weightCount < 2
+      ? `이번 주 믿을 만한 체중 측정이 ${stats.weightCount}번뿐이라 판단을 미뤄요 (금·월 측정 2번 필요)`
+      : stats.prevWeightAvg === null
+        ? '지난주 믿을 만한 체중 측정이 없어 판단을 미뤄요'
+        : null;
+  if (hold) {
+    const now = stats.weightAvg !== null ? `이번 주 체중 ${stats.weightAvg}kg${stats.waist !== null ? `, 복부 ${stats.waist}cm` : ''}. ` : '';
+    return { stats, suggestions: [], summary: `${now}${hold}${exNote}` };
+  }
   const ctx: RuleContext = {
     weeklyWeightChangeKg: stats.weightChangeKg,
     weeklyWaistChangeCm: stats.waistChangeCm,
@@ -272,6 +310,7 @@ export function weeklyCheck(date: ISODate, records: RecordMap, cfg: Config): { s
     summary = `주간 체중 ${stats.weightAvg}kg (${stats.weightChangeKg >= 0 ? '+' : ''}${stats.weightChangeKg}kg)`;
     if (stats.waistChangeCm !== null) summary += `, 복부 ${stats.waist}cm (${stats.waistChangeCm >= 0 ? '+' : ''}${stats.waistChangeCm}cm)`;
     if (!suggestions.length) summary += ' → 목표 유지';
+    summary += exNote;
   }
   return { stats, suggestions, summary };
 }
