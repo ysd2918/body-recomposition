@@ -1,6 +1,6 @@
 import { boundDelta, boundKcal, boundProtein, boundSets, breaksConsecutive, isNoStrengthDate, isStrength, type Clip } from './bounds';
 import { addDays, dayKey, dayLabel, isWeekend, minToTime, shortLabel, timeToMin } from './date';
-import { allSetsHitWithRir2, daysWithoutWorkout, exerciseHistory, maxKg, missedRepsStreak, strengthDone, workingSets } from './history';
+import { allSetsHitWithRir2, daysWithoutWorkout, estimate1RM, exerciseHistory, loadFor, maxKg, missedRepsStreak, parseReps, strengthDone, workingSets } from './history';
 import { dayKcal, hasFoodLog, mealTotals, sojuGlasses, type FoodIndex } from './nutrition';
 import { activeRules, evaluate, isExerciseOnly, type Matched, type RuleContext } from './rules';
 import { baseDay, gatheringFor, peakDay, phaseFor, SESSION_LABEL, weekSchedule } from './schedule';
@@ -284,6 +284,8 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
       const lastKg = last ? maxKg(last.log) : null;
       const exReasons: Reason[] = [];
       let pct = 0;
+      let progressed = false;
+      let deloaded = false;
       if (last) {
         const ctx: RuleContext = {
           ...common,
@@ -294,23 +296,50 @@ export function buildPlan(date: ISODate, input: PlanInput): Plan {
         const r = evaluate(exRules, ctx, params);
         for (const m of r.matched) {
           pct += m.action.loadPct ?? 0;
+          if ((m.action.loadPct ?? 0) > 0) progressed = true;
+          if ((m.action.loadPct ?? 0) < 0) deloaded = true;
           exReasons.push({ ruleId: m.rule.id, text: m.action.note ?? m.rule.id, detail: `${m.rule.reason} (지난 ${last.date.slice(5)})` });
         }
       }
-      // 규칙으로 여력이 늘면(수면 부족·햄스트링 보호 등) 그만큼 무게도 낮춘다: 여력 1회당 rirStepLoadPct(%)
-      if (rirDelta > 0 && last) {
+      const targetRir: Range = [rir[0] + rirDelta, rir[1] + rirDelta];
+      const e1 = last ? estimate1RM(last.log) : null;
+      const range = parseReps(ex.reps);
+      let rirTarget: number | null = null;
+      if (e1 && range && lastKg) {
+        // 지난번에 적은 여력으로 1RM을 추정하고, 오늘 목표(반복 상한 + 여력 하한)에 맞는 무게를 계산.
+        // 증량 규칙이 걸렸으면 최소 한 단위는 올리고, 미달 규칙이 걸렸으면 그 무게를 넘지 않는다.
+        const inc = incrementFor(name, cfg);
+        let kg = loadFor(e1.e1rm, range.max, targetRir[0]) * (1 + loadPct / 100);
+        kg = Math.round(kg / inc) * inc;
+        const ruleKg = roundLoad(lastKg, pct, inc);
+        if (progressed) kg = Math.max(kg, ruleKg);
+        if (deloaded) kg = Math.min(kg, ruleKg);
+        const cap = Math.floor((lastKg * (1 + cfg.bounds.loadPct[1] / 100)) / inc + 1e-9) * inc;
+        if (kg > cap) {
+          clips.push({ text: `${name} 증량은 지난 무게의 +${cfg.bounds.loadPct[1]}%까지` });
+          kg = cap;
+        }
+        rirTarget = Math.max(inc, kg);
+        exReasons.push({
+          ruleId: 'rir-1rm',
+          text: `지난 ${shortLabel(last!.date)} ${e1.kg}kg×${e1.reps} 여력 ${e1.rir} → 추정 1RM ${Math.round(e1.e1rm)}kg → ${range.max}회·여력 ${targetRir[0]} 남기는 무게 ${rirTarget}kg`,
+          detail: '기록한 여력(RIR)으로 1RM을 추정 (Epley). 증량은 지난 무게의 +10%까지',
+        });
+      }
+      // 여력을 안 적은 기록: 규칙으로 여력이 늘면(수면 부족·햄스트링 보호 등) 무게도 여력 1회당 rirStepLoadPct(%) 낮춘다
+      if (rirTarget === null && rirDelta > 0 && last) {
         const step = params.rirStepLoadPct ?? -2.5;
         pct += step * rirDelta;
         exReasons.push({ ruleId: 'rir-load', text: `여력 +${rirDelta}회 → 무게 ${step * rirDelta}%`, detail: '남길 여력이 늘면 같은 무게로는 목표 횟수를 채우기 어렵다. 여력 1회 ≈ 무게 2.5%' });
       }
       pct = boundDelta(pct + loadPct, cfg.bounds.loadPct, `${name} 무게 조정(%)`, clips);
-      const targetKg = lastKg ? roundLoad(lastKg, pct, incrementFor(name, cfg)) : null;
+      const targetKg = rirTarget ?? (lastKg ? roundLoad(lastKg, pct, incrementFor(name, cfg)) : null);
       exercises.push({
         name,
         sets: boundSets(baseSets + (peak?.setsDelta ?? 0) + setsDelta, cfg.bounds),
         reps: ex.reps,
         targetKg,
-        rir: [rir[0] + rirDelta, rir[1] + rirDelta],
+        rir: targetRir,
         perSide: ex.perSide,
         note: ex.note,
         lastKg,

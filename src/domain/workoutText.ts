@@ -3,12 +3,12 @@
 // 1. 하체 | 바벨 백스쿼트 (종목 볼륨 625kg)
 // 1세트: 15kg × 15회
 // 2세트: 40kg × 10회
-// 부위(하체 |)·볼륨 괄호는 없어도 된다. 맨몸은 "1세트: 12회".
+// 부위(하체 |)·볼륨 괄호는 없어도 된다. 맨몸은 "1세트: 12회". 줄 끝에 "RIR 2"·"여력 2"를 붙이면 여력도 읽는다.
 
 import type { ExerciseLog } from './types';
 
 const HEADER = /^\d+\s*[.)]\s*(?:([^|]+?)\s*\|\s*)?(.+?)(?:\s*\([^)]*\))?\s*$/;
-const SET = /^(\d+)\s*세트\s*[:：]?\s*(?:([\d.,]+)\s*kg\s*[×xX*✕]\s*)?([\d]+)\s*회/;
+const SET = /^(\d+)\s*세트\s*[:：]?\s*(?:([\d.,]+)\s*kg\s*[×xX*✕]\s*)?([\d]+)\s*회(?:.*?(?:RIR|rir|여력)\s*[:：]?\s*(\d))?/;
 
 export interface ParsedWorkout {
   exercises: (ExerciseLog & { category?: string })[];
@@ -25,7 +25,7 @@ export function parseWorkoutText(text: string): ParsedWorkout {
     const s = SET.exec(line);
     if (s && cur) {
       const kg = s[2] ? Number(s[2].replace(/,/g, '')) : null;
-      cur.sets.push({ kg: kg && Number.isFinite(kg) ? kg : null, reps: Number(s[3]), rir: null });
+      cur.sets.push({ kg: kg && Number.isFinite(kg) ? kg : null, reps: Number(s[3]), rir: s[4] !== undefined ? Number(s[4]) : null });
       continue;
     }
     const h = HEADER.exec(line);

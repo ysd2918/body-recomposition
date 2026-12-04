@@ -65,6 +65,25 @@ export function maxKg(e: ExerciseLog): number | null {
   return ks.length ? Math.max(...ks) : null;
 }
 
+/**
+ * 여력(RIR)을 적은 작업 세트로 1RM 추정 (Epley: 무게 × (1 + (반복 + 여력) / 30)). 가장 높은 세트를 쓴다.
+ * 여력을 하나도 안 적었으면 null.
+ */
+export function estimate1RM(e: ExerciseLog): { e1rm: number; kg: number; reps: number; rir: number } | null {
+  let best: { e1rm: number; kg: number; reps: number; rir: number } | null = null;
+  for (const s of workingSets(e)) {
+    if (!s.kg || !s.reps || s.rir === null || s.rir === undefined) continue;
+    const e1rm = s.kg * (1 + (s.reps + s.rir) / 30);
+    if (!best || e1rm > best.e1rm) best = { e1rm, kg: s.kg, reps: s.reps, rir: s.rir };
+  }
+  return best;
+}
+
+/** 추정 1RM에서 "reps회 하고 여력 rir회 남기는" 무게 */
+export function loadFor(e1rm: number, reps: number, rir: number): number {
+  return e1rm / (1 + (reps + rir) / 30);
+}
+
 export function allSetsHitWithRir2(e: ExerciseLog, reps: string | undefined): boolean {
   const r = parseReps(reps ?? e.reps);
   const sets = workingSets(e);

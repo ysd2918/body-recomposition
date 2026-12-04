@@ -98,7 +98,6 @@ function WorkoutLog({ rec, plan, save }: { rec: DayRecord; plan: Plan; save: Sav
       if (!l.exercises.length) l.exercises = structuredClone(shown);
       fn(l.exercises[i]);
     });
-  const rirDefault = plan.exercises[0]?.rir[0] ?? 3;
 
   return (
     <>
@@ -123,7 +122,7 @@ function WorkoutLog({ rec, plan, save }: { rec: DayRecord; plan: Plan; save: Sav
             <div className="set-row" key={j}>
               <span className="muted">{j + 1}</span>
               <NumInput value={s.kg} width={60} suffix="kg" ariaLabel={`${e.name} ${j + 1}세트 무게`} onChange={(v) => edit(i, (x) => void (x.sets[j].kg = v))} />
-              <NumInput value={s.reps} width={44} suffix="회" ariaLabel={`${e.name} ${j + 1}세트 횟수`} onChange={(v) => edit(i, (x) => void ((x.sets[j].reps = v), x.sets[j].rir === null && (x.sets[j].rir = rirDefault)))} />
+              <NumInput value={s.reps} width={44} suffix="회" ariaLabel={`${e.name} ${j + 1}세트 횟수`} onChange={(v) => edit(i, (x) => void (x.sets[j].reps = v))} />
               <span className="muted small">여력</span>
               <Seg label="여력" value={s.rir} onChange={(v) => edit(i, (x) => void (x.sets[j].rir = v))} options={[0, 1, 2, 3, 4].map((v) => ({ v, label: String(v) }))} />
             </div>
@@ -240,7 +239,7 @@ function PasteWorkout({ save, hasLog }: { save: Save; hasLog: boolean }) {
         읽어서 넣기
       </button>
       {msg && <p className="small">{msg}</p>}
-      <p className="muted small">여력(RIR)은 안 적어도 돼요. 워밍업 세트는 같이 붙여도 작업 세트(최고 무게의 80% 이상)만 평가해요.</p>
+      <p className="muted small">줄 끝에 "RIR 2"를 붙이거나, 넣은 뒤 세트마다 여력을 눌러 주세요. 여력이 있으면 다음 목표 무게를 그걸로 계산해요. 워밍업 세트는 같이 붙여도 작업 세트(최고 무게의 80% 이상)만 평가해요.</p>
     </details>
   );
 }

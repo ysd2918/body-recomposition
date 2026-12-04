@@ -135,3 +135,18 @@ describe('여력이 늘면 무게도 낮춘다', () => {
     expect(b(tired).reasons?.some((r) => r.ruleId === 'rir-load')).toBe(true);
   });
 });
+
+describe('기록한 여력(RIR)으로 무게 계산', () => {
+  it('벤치 60kg×6 여력 1 → 추정 1RM 74kg → 오늘 8회·여력 3 남기는 무게 55kg', () => {
+    const fri = rec('2026-11-27', { log: { ...rec('x').log, exercises: [{ name: '벤치프레스', status: 'done', sets: [{ kg: 15, reps: 20, rir: 5 }, { kg: 60, reps: 6, rir: 1 }, { kg: 60, reps: 6, rir: 1 }] }] } });
+    const p = buildPlan('2026-12-04', input(recs(fri), '2026-12-04', c));
+    const b = p.exercises.find((e) => e.name === '벤치프레스')!;
+    expect(b.targetKg).toBe(55);
+    expect(b.reasons?.find((r) => r.ruleId === 'rir-1rm')?.text).toContain('추정 1RM 74kg');
+  });
+  it('여력을 넉넉히 남겼으면 무게가 오른다 (지난 무게 +10%까지)', () => {
+    const fri = rec('2026-11-27', { log: { ...rec('x').log, exercises: [{ name: '벤치프레스', status: 'done', sets: [{ kg: 50, reps: 8, rir: 5 }] }] } });
+    const p = buildPlan('2026-12-04', input(recs(fri), '2026-12-04', c));
+    expect(p.exercises.find((e) => e.name === '벤치프레스')!.targetKg).toBe(52.5);
+  });
+});

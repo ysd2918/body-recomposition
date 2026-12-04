@@ -23,6 +23,10 @@ describe('운동 텍스트 붙여넣기', () => {
     expect(r.exercises[1].sets[0]).toEqual({ kg: null, reps: 8, rir: null });
     expect(r.unread).toEqual(['메모 줄']);
   });
+  it('줄 끝의 RIR·여력도 읽는다', () => {
+    const r = parseWorkoutText(['1. 벤치프레스', '1세트: 60kg × 6회 RIR 1', '2세트: 60kg × 6회 (여력 2)', '3세트: 60kg × 5회'].join('\n'));
+    expect(r.exercises[0].sets.map((s) => s.rir)).toEqual([1, 2, null]);
+  });
   it('세트가 없는 종목은 빼고, 못 읽은 줄을 알려준다', () => {
     const r = parseWorkoutText('1. 하체 | 레그프레스\n오늘 컨디션 좋음');
     expect(r.exercises).toEqual([]);

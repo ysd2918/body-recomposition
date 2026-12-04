@@ -141,11 +141,12 @@ describe('점진적 과부하', () => {
     const p = buildPlan('2026-12-07', input(recs(prev), '2026-12-07'));
     expect(p.exercises[0].targetKg).toBe(40);
   });
-  it('목표 횟수 미달 2회 연속이면 −5%', () => {
+  it('목표 횟수 미달 2회 연속이면 −5%, 기록한 여력으로 계산한 무게가 더 낮으면 그쪽', () => {
     const a = rec('2026-11-30', { log: { ...rec('x').log, exercises: [doneEx('백스쿼트', 50, [7, 6, 6], 0)] } });
     const b = rec('2026-12-07', { log: { ...rec('x').log, exercises: [doneEx('백스쿼트', 50, [7, 7, 6], 0)] } });
     const p = buildPlan('2026-12-14', input(recs(a, b), '2026-12-14'));
-    expect(p.exercises[0].targetKg).toBe(47.5);
+    // 여력 0으로 7회 → 추정 1RM 61.7kg → 진행 단계 10회·여력 1이면 45kg (−5% 47.5보다 낮음)
+    expect(p.exercises[0].targetKg).toBe(45);
     expect(p.exercises[0].reasons?.[0].ruleId).toBe('missed-reps');
   });
   it('첫 세션은 목표 무게 비우고 60% 안내', () => {
